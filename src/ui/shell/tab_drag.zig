@@ -170,13 +170,15 @@ pub fn followPane(w: *Win, c: *ui.Context) void {
     const d = &(s.pane_drag orelse return);
     const p = c.input.mouse;
     if (!c.input.down) {
+        // Read before clearing: `d` points into `s.pane_drag`.
         const target = if (d.active) s.pane_target else .none;
+        const source = d.source;
         s.pane_drag = null;
         s.pane_target = .none;
         if (!w.tabs.activeTab().dual_pane) return;
         switch (target) {
             .none => {},
-            .tab_bar => _ = w.tabs.splitPaneToNewTab(d.source, null) catch {},
+            .tab_bar => _ = w.tabs.splitPaneToNewTab(source, null) catch {},
             .swap => w.tabs.swapDualPanes(),
         }
         w.ex.redraw();
