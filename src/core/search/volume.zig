@@ -319,5 +319,6 @@ test "volume root normalisation" {
     var c = try VolumeIndex.init(testing.allocator, "/tmp/x/");
     defer c.deinit();
     try testing.expectEqualStrings("/tmp/x", c.root);
-    try testing.expectEqualStrings("/tmp/x/", c.root_lower_prefix);
+    // A root without '\\' takes the native separator.
+    try testing.expectEqualStrings("/tmp/x" ++ std.fs.path.sep_str, c.root_lower_prefix);
 }

@@ -240,5 +240,9 @@ test "folder summary and details pane previews" {
     const bin = try f.entry("blob.bin", "\x00\x01\x02binary", .file);
     h.entry = bin;
     tr.settle(0.5);
-    try t.expect(tr.hasText("Binary file — preview unavailable."));
+    const p = h.s.ready() orelse return error.TestUnexpectedResult;
+    try t.expectEqual(preview.Mode.binary, p.mode);
+    // On Windows the shell's thumbnail (or the type's icon) is the poster,
+    // shown in place of the note; elsewhere there is none.
+    if (p.picture() == null) try t.expect(tr.hasText("Binary file — preview unavailable."));
 }

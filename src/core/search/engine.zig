@@ -22,6 +22,9 @@ const VolumeIndex = volume.VolumeIndex;
 pub const Config = struct {
     /// Use the index service when it answers (off in tests).
     use_service: bool = true,
+    /// When elevated, MFT-scan every fixed NTFS drive (off in tests: CI
+    /// runners are elevated, and a whole-drive scan ignores the roots).
+    use_mft: bool = true,
     /// Fallback roots; null: the working folder and the user's folders.
     fallback_roots: ?[]const []const u8 = null,
     /// Without elevation or service, walk whole fixed drives instead of the

@@ -103,7 +103,11 @@ test "natural ranks" {
     defer arena.deinit();
     const a = arena.allocator();
     const ranks = try nameSortRanks(a, &.{ "file10.txt", "file2.txt", "File1.txt", "file02.txt" });
-    try std.testing.expectEqualSlices(u32, &.{ 3, 1, 0, 2 }, ranks);
+    // CompareStringEx (SORT_DIGITSASNUMBERS) finds "02" and "2" equal, so
+    // the byte tie-break puts file02 first; the fallback orders equal
+    // values by length, so file2 comes first.
+    const want: []const u32 = if (is_windows) &.{ 3, 2, 0, 1 } else &.{ 3, 1, 0, 2 };
+    try std.testing.expectEqualSlices(u32, want, ranks);
     try std.testing.expectEqual(@as(usize, 0), (try nameSortRanks(a, &.{})).len);
     try std.testing.expectEqual(std.math.Order.lt, compareNatural("a", "B"));
     try std.testing.expectEqual(std.math.Order.lt, compareNatural("x9", "x10"));

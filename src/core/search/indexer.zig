@@ -148,7 +148,7 @@ fn buildLocal(e: *Engine, drives: []const []const u8) Allocator.Error!Local {
         for (out.volumes.items) |*v| v.deinit();
         out.volumes.deinit(e.gpa);
     }
-    if (!sys.isElevated()) {
+    if (!e.config.use_mft or !sys.isElevated()) {
         try fallback(e, &out);
         return out;
     }

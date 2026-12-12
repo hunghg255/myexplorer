@@ -345,7 +345,10 @@ pub const Cache = struct {
     }
 };
 
-const sep: u8 = if (discovery.native == .windows) '\\' else '/';
+/// A path separator: `\` or `/` on Windows, `/` elsewhere.
+fn isSep(c: u8) bool {
+    return c == '/' or (discovery.native == .windows and c == '\\');
+}
 
 /// True when `a` and `b` are the same path or one contains the other.
 pub fn overlaps(a: []const u8, b: []const u8) bool {
@@ -355,5 +358,5 @@ pub fn overlaps(a: []const u8, b: []const u8) bool {
 /// `child` is strictly below `base`.
 fn isUnder(child: []const u8, base: []const u8) bool {
     if (child.len <= base.len or !std.mem.startsWith(u8, child, base)) return false;
-    return (base.len > 0 and base[base.len - 1] == sep) or child[base.len] == sep;
+    return (base.len > 0 and isSep(base[base.len - 1])) or isSep(child[base.len]);
 }

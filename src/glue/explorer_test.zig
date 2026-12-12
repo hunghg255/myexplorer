@@ -48,8 +48,11 @@ pub const Fixture = struct {
         f.tmp.cleanup();
     }
 
+    /// `name` ('/'-separated) under the root, with native separators.
     pub fn path(f: *Fixture, name: []const u8) ![]u8 {
-        return std.fs.path.join(t.allocator, &.{ f.root, name });
+        const out = try std.fs.path.join(t.allocator, &.{ f.root, name });
+        std.mem.replaceScalar(u8, out[f.root.len..], '/', std.fs.path.sep);
+        return out;
     }
 
     /// Ticks until transfers and deletes finish (they run on threads).

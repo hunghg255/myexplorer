@@ -161,12 +161,15 @@ pub const Cli = struct {
             if (d.len == 0) continue;
             const cand = try fs.joinPath(gpa, d, name);
             if (isFile(c.io, cand)) return cand;
-            gpa.free(cand);
             if (is_windows) {
-                const exe = try std.fmt.allocPrint(gpa, "{s}.exe", .{cand});
+                const exe = std.fmt.allocPrint(gpa, "{s}.exe", .{cand}) catch |e| {
+                    gpa.free(cand);
+                    return e;
+                };
+                gpa.free(cand);
                 if (isFile(c.io, exe)) return exe;
                 gpa.free(exe);
-            }
+            } else gpa.free(cand);
         }
         return null;
     }

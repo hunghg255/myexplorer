@@ -21,7 +21,7 @@ test "engine indexes fallback roots and searches them" {
     var tree = try Tree.init(gpa);
     defer tree.deinit(gpa);
     const roots = [_][]const u8{tree.root};
-    const e = try Engine.create(gpa, testing.io, .{ .use_service = false, .fallback_roots = &roots, .app_roots = .{} });
+    const e = try Engine.create(gpa, testing.io, .{ .use_service = false, .use_mft = false, .fallback_roots = &roots, .app_roots = .{} });
     defer e.destroy();
 
     var idle = try e.snapshot(gpa);

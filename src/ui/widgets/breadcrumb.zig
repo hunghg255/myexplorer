@@ -167,7 +167,11 @@ pub fn breadcrumb(c: *ui.Context, s: *State, segments: []const Segment, opts: Op
     const room = if (pill_it.rect) |pr| pr.w - 8 - (if (opts.home_icon != null) @as(f32, 26) else 0) else 520;
     var widths_buf: [64]f32 = undefined;
     const n = @min(segments.len, widths_buf.len);
-    for (segments[0..n], 0..) |seg, i| widths_buf[i] = common.textWidth(c, seg.label, style) + (if (seg.icon != null) @as(f32, 18) else 0);
+    // The current segment is measured as drawn: semibold (wider than medium,
+    // a lot with fonts that synthesize bold).
+    var current_style = style;
+    current_style.weight = .semibold;
+    for (segments[0..n], 0..) |seg, i| widths_buf[i] = common.textWidth(c, seg.label, if (i == n - 1) current_style else style) + (if (seg.icon != null) @as(f32, 18) else 0);
     const f = fit(widths_buf[0..n], room + edit_reserve);
     if (f.first_visible > 0) overflowButton(c, s, segments[0..f.first_visible], opts, &r);
     for (segments[f.first_visible..n], f.first_visible..) |seg, i| {

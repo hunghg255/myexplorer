@@ -270,7 +270,9 @@ test "ignored folder snapshot filters watcher noise" {
     defer g.destroy();
     const r = try parseFixture("/w/repo", .posix);
     try g.cache.insert("/w/repo", r);
-    const key = "/w/repo";
+    // Watcher events carry the normalized key ("\\w\\repo" on Windows).
+    const key = try discovery.normalizePathKey(gpa, "/w/repo");
+    defer gpa.free(key);
     const w = &g.watcher;
     try eq(true, w.shouldIgnoreEvent(key, "target/debug/x.o", false));
     try eq(true, w.shouldIgnoreEvent(key, "app.log", false));

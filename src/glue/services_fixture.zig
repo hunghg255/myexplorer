@@ -21,7 +21,7 @@ pub const Harness = struct {
         h.roots = .{h.f.root};
         var opts = o;
         opts.settings.probe = false;
-        opts.search.config = .{ .use_service = false, .fallback_roots = &h.roots, .app_roots = .{} };
+        opts.search.config = .{ .use_service = false, .use_mft = false, .fallback_roots = &h.roots, .app_roots = .{} };
         if (opts.version.len == 0 or std.mem.eql(u8, opts.version, "0.0.0")) opts.version = "0.5.0";
         h.svc = try Services.create(h.f.ex, opts);
     }

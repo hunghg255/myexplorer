@@ -41,8 +41,12 @@ pub const Tree = struct {
         t.tmp.cleanup();
     }
 
+    /// `rel` ('/'-separated) under the root, with native separators, as
+    /// the index builds paths.
     pub fn path(t: *const Tree, a: Allocator, rel: []const u8) ![]u8 {
-        return std.fs.path.join(a, &.{ t.root, rel });
+        const out = try std.fs.path.join(a, &.{ t.root, rel });
+        std.mem.replaceScalar(u8, out[t.root.len..], '/', std.fs.path.sep);
+        return out;
     }
 };
 
