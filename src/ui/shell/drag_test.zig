@@ -145,9 +145,14 @@ test "a pane header dragged to the other half swaps, to the tab bar detaches" {
     const n = ts.tabs.items.len;
     const rx = ws.x + ws.w * 0.7;
     press(&tr, rx, hy);
+    const src = if (f.w.view.tab_drag.pane_drag) |d| @tagName(d.source) else "none";
     moveSteps(&tr, rx, hy, rx, 20);
     release(&tr);
     try t.expectEqual(n + 1, ts.tabs.items.len);
+    if (!endsWith(ts.activeTab().left.path, "t1")) {
+        std.debug.print("pane drop: source={s} hy={d} rx={d} ws={any}\n", .{ src, hy, rx, ws });
+        tr.screenshot("drag-after.png") catch {};
+    }
     try t.expect(endsWith(ts.activeTab().left.path, "t1"));
     try t.expect(!ts.activeTab().dual_pane);
 }

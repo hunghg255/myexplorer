@@ -32,6 +32,12 @@ jobs:
       # The Windows code paths (Win32, COM, WinRT, NTFS) only run here.
       - run: zig build test
         timeout-minutes: 20
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-screenshots
+          path: "*.png"
+          if-no-files-found: ignore
       - run: zig build test-service
         timeout-minutes: 10
       - run: zig build -Doptimize=ReleaseSmall -Dwindows-gui=true -Dstrip=true
