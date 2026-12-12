@@ -48,6 +48,19 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit and view tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
 
+    // The quick-search index service (Windows only).
+    const service_mod = b.createModule(.{
+        .root_source_file = b.path("src/service_main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .strip = strip,
+        .imports = &.{.{ .name = "mainthread", .module = mainthread }},
+    });
+    service_mod.addOptions("build_options", options);
+    if (is_windows) b.installArtifact(b.addExecutable(.{ .name = "MyExplorerIndexService", .root_module = service_mod }));
+    const service_tests = b.addTest(.{ .root_module = service_mod });
+    b.step("test-service", "Run the quick-search and index service tests").dependOn(&b.addRunArtifact(service_tests).step);
+
     const lines = b.addExecutable(.{
         .name = "lines",
         .root_module = b.createModule(.{ .root_source_file = b.path("tools/lines.zig"), .target = b.graph.host }),
