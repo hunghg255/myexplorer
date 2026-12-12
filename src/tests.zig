@@ -9,4 +9,6 @@ test {
     _ = @import("ui/widgets/widgets.zig");
     _ = @import("app/app.zig");
     _ = @import("core/archive/archive.zig");
+    _ = @import("glue/glue.zig");
+    _ = @import("ui/root.zig");
 }
