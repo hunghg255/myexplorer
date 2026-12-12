@@ -59,7 +59,7 @@ Accent overrides: primary, primary-foreground, accent (selection bg), ring, side
 (Light primary-foreground is white.) Use `theme.accentInk()` (styling.md "Palettes") for accent-colored text/icons.
 
 ## 4. Tag colors (6; `tags.*`)
-red, orange, yellow, green, blue, purple (exact hexes in `src/ui/themes.ts` TAG palette / `src/store/tags.ts`; re-read when implementing). Rendered as 8 px dots (`TagDots`), 10 px in menus.
+red #ef4444, orange #f97316, yellow #eab308, green #22c55e, blue #3b82f6, purple #a855f7 (`src/store/tags.ts` TAG_COLORS; same in light and dark). Rendered as 8 px dots (`TagDots`), 10 px in menus.
 
 ## 5. DiskTree visualization palettes
 Item slots (10), light: #2563eb #0d9488 #4f46e5 #d97706 #e11d48 #0891b2 #7c3aed #059669 #ea580c #db2777; other #64748b.
@@ -93,7 +93,7 @@ Names used by `Icon` (`src/ui/Icon.tsx`): arrow-left, arrow-left-right, arrow-ri
 - Tones: default, muted, primary, primary-foreground, destructive, folder, code, media, archive, success, warning.
 - File icon selection: `fileIconForEntry` in `src/format.ts` (by extension/kind: code -> file-code, json -> file-braces, config -> file-cog, secrets -> file-lock, shell -> file-terminal, spreadsheets -> file-spreadsheet, images -> file-image, audio -> file-audio, video -> file-video, archives -> file-archive, docs -> file-text/book-open, default file; folders folder with `folder` tone); `quickAccessIcon(id)` for sidebar shortcuts (desktop monitor, downloads download, documents file-text, pictures image, music music, videos film).
 - Icon style pref: `lucide` (these) or `system` (Windows shell icons) - see ui-screens.md section 25.
-- myzig mapping: `src/ui/lucide/` ships Lucide SVGs and `src/ui/lucide.zig`/`icons.zig` look them up by name (docs/ui/rendering.md; check that each name above exists in `src/ui/lucide/icons/`; the `linux` tux needs a custom SVG via `src/ui/svg*.zig`). Verify missing names with a comptime table check.
+- myzig mapping: `src/ui/lucide/` ships Lucide SVGs and `src/ui/lucide.zig`/`icons.zig` look them up by name (docs/ui/rendering.md; all names above exist in `src/ui/lucide/icons/` except: `more-horizontal` -> use `ellipsis`, `alert-circle` -> use `circle-alert` (newer Lucide names); `linux` (custom tux) needs a custom SVG via `src/ui/svg*.zig`. Add a comptime table check for the rest.
 
 ## 10. Backdrop
 Pref `windowBackdrop`: none/solid, mica, mica-alt. With backdrop active surfaces use alpha (background 65%, card 90%, sidebar 45%). myzig: `src/ui/backdrop.zig`; check window options in `src/window_types.zig`.
