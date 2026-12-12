@@ -1,0 +1,89 @@
+name: Release
+
+# Tag vX.Y.Z (X.Y.Z = .version in build.zig.zon) builds the Windows packages
+# with the myzig CLI, cross-compiled on Linux, and publishes a GitHub Release.
+#
+# Repository secret MYZIG_UPDATER_PRIVATE_KEY: the secret half of the key whose
+# public half is `updates.public_key` in myzig.zon (`myzig keygen`). In-app
+# updates need it; without it the release is refused.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and release (default: the ref)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish Windows release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
+
+      - name: Check the tag matches build.zig.zon
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          version=$(sed -n 's/^ *\.version = "\(.*\)",.*/\1/p' build.zig.zon)
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::tag '$tag' does not match build.zig.zon version '$version' (expected 'v$version')"
+            exit 1
+          fi
+          case "$tag" in *-*) pre=true ;; *) pre=false ;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+
+      - name: Build the myzig CLI
+        run: |
+          cd third_party/myzig/cli
+          zig build -Doptimize=ReleaseSafe --prefix "$RUNNER_TEMP/myzig"
+          echo "MYZIG=$RUNNER_TEMP/myzig/bin/myzig" >> "$GITHUB_ENV"
+
+      - name: Package (installer, zip, signed update manifest, SHA256SUMS.txt)
+        env:
+          MYZIG_UPDATER_PRIVATE_KEY: ${{ secrets.MYZIG_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [ -z "$MYZIG_UPDATER_PRIVATE_KEY" ]; then
+            echo "::error::secret MYZIG_UPDATER_PRIVATE_KEY is not set (create it with 'myzig keygen')"
+            exit 1
+          fi
+          tools/package.sh release
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: MyExplorer ${{ steps.version.outputs.tag }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          generate_release_notes: true
+          files: release/*
+          body: |
+            ## Downloads (Windows x64)
+            - **Installer (recommended)**: `MyExplorer-${{ steps.version.outputs.tag }}-windows-x64-setup.exe`
+            - **Portable ZIP**: `MyExplorer-${{ steps.version.outputs.version }}-windows-x86_64.zip`
+            - **In-app updates**: `update-windows-x86_64.json` (a copy is `latest.json`) and `myexplorer-${{ steps.version.outputs.version }}-windows-x86_64.exe`, used automatically by Settings -> About
+            - **Checksums**: `SHA256SUMS.txt`
+
+            Both the installer and the ZIP bundle the optional `MyExplorerIndexService.exe`.
+
+            See [`CHANGELOG.md`](https://github.com/${{ github.repository }}/blob/${{ steps.version.outputs.tag }}/CHANGELOG.md).

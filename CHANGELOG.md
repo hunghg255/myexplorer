@@ -1,9 +1,24 @@
 # Changelog
 
-All notable changes to **VeloFiles** will be documented in this file.
+All notable changes to **MyExplorer** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.5.0] - 2026-12-12
+
+### Changed
+- **Rewrite in Zig on myzig**: MyExplorer is a full rewrite of VeloFiles (NSH + TSX + Rust) in Zig 0.17.0 on the [myzig](https://github.com/hunghg255/myzig) framework. The UI is drawn natively on the GPU (Direct3D 11): no webview, no JavaScript, no C, a single small executable.
+- **Feature parity target**: tabs and multi-window, dual pane and File Shelf, Git status overlays, cloud drives and WSL, Quick Look, virtual archives, DiskTree, Quick Launcher and the optional zero-UAC NTFS index service, ported from VeloFiles 0.4.1. The spec is in `docs/port/`.
+- **New name and identity**: `MyExplorer`, identifier `io.github.hunghg255.myexplorer`, index service `MyExplorerIndexService.exe`.
+
+### Added
+- **Windows distribution through the myzig CLI**: `MyExplorer-v<version>-windows-x64-setup.exe` (NSIS, per-user, Start Menu shortcut, uninstaller), the portable zip `MyExplorer-<version>-windows-x86_64.zip`, `SHA256SUMS.txt`, and signed update manifests for in-app updates (Settings -> About). Both packages bundle `MyExplorerIndexService.exe` next to `MyExplorer.exe`.
+- **GitHub Actions release workflow** (`.github/workflows/release.yml`): builds, packages and publishes all assets on every `v*` tag.
+
+## Earlier history (VeloFiles)
+
+> Everything below is the changelog of VeloFiles, the project MyExplorer was ported from (versions up to 0.4.1). It is kept for reference; dates and feature descriptions refer to the NSH + Rust implementation.
 
 ## [0.4.1] - 2026-12-11
 

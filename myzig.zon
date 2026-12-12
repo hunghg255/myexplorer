@@ -1,0 +1,29 @@
+// myzig's CLI configuration (third_party/myzig/docs/configuration.md).
+//
+//     myzig build --platform windows --arch x86_64
+//
+// version comes from build.zig.zon. The app is a GUI exe with no file
+// associations or URL schemes; its single-instance lock is AppOptions.id in
+// src/main.zig (keep it equal to `identifier`). `build_command` builds
+// MyExplorerIndexService.exe and drops it into resources/, so it ships beside
+// MyExplorer.exe in the zip and the installer (see tools/package.sh).
+.{
+    .name = "MyExplorer",
+    .identifier = "io.github.hunghg255.myexplorer",
+    .executable = "myexplorer",
+    .icon = "resources/icon.png",
+    .copyright = "MIT License. Based on VeloFiles by shixiaozhong.",
+    .out = "dist",
+    .build_command = "sh tools/bundle-service.sh",
+    .updates = .{
+        // Public half of the update signing key. Replace it with your own
+        // (`myzig keygen`) and store the secret as the MYZIG_UPDATER_PRIVATE_KEY
+        // repository secret used by .github/workflows/release.yml.
+        .public_key = "hHVBBtlbVr6Yal+TBY7eWPh/5OI0MaM4FAjgA11Ki+g=",
+        .github = "hunghg255/myexplorer",
+        .changelog = "CHANGELOG.md",
+    },
+    .windows = .{
+        .installer = true,
+    },
+}

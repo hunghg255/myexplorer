@@ -3,3 +3,8 @@ zig-out/
 *.log
 .DS_Store
 Thumbs.db
+
+# myzig CLI
+.myzig/
+dist/
+resources/*.exe
