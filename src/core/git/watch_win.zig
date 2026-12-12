@@ -11,6 +11,8 @@ const disk = @import("../../platform/win32/diskio.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const is_windows = builtin.os.tag == .windows;
+/// WaitForMultipleObjects: the time ran out.
+const wait_timeout: u32 = 0x102;
 
 pub const Hooks = struct {
     ctx: *anyopaque,
@@ -123,7 +125,13 @@ pub const Subtree = struct {
             ov = .{ .hEvent = s.io_event };
             _ = disk.ResetEvent(s.io_event);
             if (disk.ReadDirectoryChangesW(dir, &buf, @sizeOf(@TypeOf(buf)), 1, filter, null, &ov, null) == 0) break;
-            const r = w32.WaitForMultipleObjects(2, &handles, 0, w32.INFINITE);
+            // Bounded waits: a watcher nobody stopped still quits once the
+            // jobs shut down (`jobs.shouldStop`), so the app never hangs at exit.
+            const r = while (true) {
+                const got = w32.WaitForMultipleObjects(2, &handles, 0, jobs.poll_ms);
+                if (got != wait_timeout) break got;
+                if (s.stop_flag.load(.acquire) or jobs.shouldStop(j)) break disk.WAIT_OBJECT_0;
+            };
             if (r == disk.WAIT_OBJECT_0 + 1 and !s.stop_flag.load(.acquire)) {
                 var transferred: u32 = 0;
                 if (disk.GetOverlappedResult(dir, &ov, &transferred, 0) == 0) {

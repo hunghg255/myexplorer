@@ -88,7 +88,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     divider(c);
     const sb = button(c, "arrow-up-down", .{ .label = L.commandBar.text(.sort), .chevron = true, .key = "sort-menu-trigger" });
     if (ui.buttonMenu(c, &w.view.sort_menu, sb)) |p| {
-        sortItems(w, p, null);
+        sortItems(w, p, null, true);
         p.end();
     }
     const vb = button(c, "layout-grid", .{ .label = L.commandBar.text(.view), .chevron = true, .key = "view-menu-trigger" });
@@ -146,8 +146,9 @@ pub fn tagItems(w: *Win, p: *ui.MenuPanel) void {
     if (p.item(L.tags.text(.clearTags), .{ .disabled = chosen.len == 0 })) actions.clearTags(w);
 }
 
-/// Sort key, direction, group by and folder sizes, for pane `pane`.
-pub fn sortItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId) void {
+/// Sort key, direction, group by (a submenu when `with_group`) and
+/// folder sizes, for pane `pane`.
+pub fn sortItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId, with_group: bool) void {
     const ts = &w.tabs;
     const path = ts.paneState(ts.resolve(pane)).path;
     const lay = ts.layout(pane);
@@ -165,22 +166,30 @@ pub fn sortItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId) void {
     if (p.item(L.commandBar.text(.ascending), .{ .checked = lay.sort_dir == .asc })) lo.setSortDirection(path, .asc) catch {};
     if (p.item(L.commandBar.text(.descending), .{ .checked = lay.sort_dir == .desc })) lo.setSortDirection(path, .desc) catch {};
     p.separator();
-    if (p.submenu(L.commandBar.text(.groupBy))) |sub| {
-        const groups = [_]struct { app.ordering.GroupBy, []const u8 }{
-            .{ .none, L.commandBar.text(.groupNone) },
-            .{ .name, L.common.text(.name) },
-            .{ .modified, L.common.text(.dateModified) },
-            .{ .kind, L.common.text(.type) },
-            .{ .size, L.common.text(.size) },
-        };
-        for (groups) |g| if (sub.item(g[1], .{ .checked = lay.group_by == g[0] })) {
-            lo.setGroupBy(path, g[0]) catch {};
-        };
+    if (with_group) if (p.submenu(L.commandBar.text(.groupBy))) |sub| {
+        groupItems(w, sub, pane);
         sub.end();
-    }
+    };
     if (!app.paths.isNonDirectoryPath(path)) {
         if (p.item(L.commandBar.text(.calculateFolderSizes), .{})) calculateSizes(w, pane);
     }
+}
+
+/// Group by none / name / date / type / size, for pane `pane`.
+pub fn groupItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId) void {
+    const ts = &w.tabs;
+    const path = ts.paneState(ts.resolve(pane)).path;
+    const lay = ts.layout(pane);
+    const groups = [_]struct { app.ordering.GroupBy, []const u8 }{
+        .{ .none, L.commandBar.text(.groupNone) },
+        .{ .name, L.common.text(.name) },
+        .{ .modified, L.common.text(.dateModified) },
+        .{ .kind, L.common.text(.type) },
+        .{ .size, L.common.text(.size) },
+    };
+    for (groups) |g| if (p.item(g[1], .{ .checked = lay.group_by == g[0] })) {
+        w.ex.layouts.setGroupBy(path, g[0]) catch {};
+    };
 }
 
 pub fn calculateSizes(w: *Win, pane: ?app.pane.PaneId) void {
@@ -206,10 +215,13 @@ pub fn viewItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId) void {
         lo.setViewMode(path, .grid) catch {};
         lo.setGridSize(path, s[0]) catch {};
     };
-    if (p.item(L.commandBar.text(.details), .{ .checked = lay.view_mode == .details, .icon = "list" })) lo.setViewMode(path, .details) catch {};
-    if (!archive) if (p.item(L.commandBar.text(.columns), .{ .checked = lay.view_mode == .columns, .icon = "columns-3" })) lo.setViewMode(path, .columns) catch {};
+    // Every row has a check column and no icon, so labels line up.
+    p.separator();
+    if (p.item(L.commandBar.text(.details), .{ .checked = lay.view_mode == .details })) lo.setViewMode(path, .details) catch {};
+    if (!archive) if (p.item(L.commandBar.text(.columns), .{ .checked = lay.view_mode == .columns })) lo.setViewMode(path, .columns) catch {};
     p.separator();
     if (p.item(L.commandBar.text(.compactView), .{ .checked = prefs.compact_view })) prefs.toggle(.compact_view);
+    p.separator();
     if (p.submenu(L.commandBar.text(.show))) |sub| {
         if (sub.item(L.commandBar.text(.fileNameExtensions), .{ .checked = prefs.show_file_extensions })) prefs.toggle(.show_file_extensions);
         if (!archive) if (sub.item(L.commandBar.text(.hiddenItems), .{ .checked = prefs.show_hidden })) prefs.toggle(.show_hidden);

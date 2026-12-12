@@ -22,7 +22,48 @@ pub fn view(w: *Win, c: *ui.Context) void {
     _ = c.open(.{ .width = .fill, .height = .fill, .padding = .all(24), .gap = 22, .scroll = true, .background = th.surface.alpha(theme.active(c).materials.surface) }, "home-view");
     defer c.end();
     // Quick access and favorites.
-    heading(c, L.common.text(.favorites));
+    section(c, L.common.text(.favorites), "home-sec-favs");
+    const pinned = ex.prefs.quick_grid.items.len + ex.prefs.favorites.items.len;
+    if (pinned == 0) {
+        ui.text(c, L.sidebar.text(.noPinnedFolders), .{ .size = theme.fontSize(c, 13), .color = th.muted });
+    } else favoriteCards(w, c, per_row);
+    c.end();
+    // Drives.
+    if (ex.shared.drives.len > 0) {
+        section(c, L.common.text(.drives), "home-sec-drives");
+        var df: Flow = .{ .c = c, .per_row = per_row };
+        df.begin("home-drives");
+        for (ex.shared.drives, 0..) |d, i| {
+            df.item();
+            c.next_key_int = i;
+            var b1: [32]u8 = undefined;
+            var b2: [32]u8 = undefined;
+            const detail = if (d.total_bytes > 0) L.home.t(c, .freeOf, .{ .free = app.format.bytes(&b1, d.free_bytes), .total = app.format.bytes(&b2, d.total_bytes) }) else d.path;
+            const used: ?f32 = if (d.total_bytes > 0) 1 - @as(f32, @floatCast(@as(f64, @floatFromInt(d.free_bytes)) / @as(f64, @floatFromInt(d.total_bytes)))) else null;
+            const name = labels.driveName(c, d);
+            if (card(c, "hard-drive", .muted, name, detail, used)) w.tabs.navigate(d.path, null, .{}) catch {};
+        }
+        df.end();
+        c.end();
+    }
+    // Recent locations.
+    section(c, L.home.text(.recentLocations), "home-sec-recent");
+    defer c.end();
+    if (w.tabs.recent.items.len == 0) {
+        ui.text(c, L.home.text(.noRecentFolders), .{ .size = theme.fontSize(c, 13), .color = th.muted });
+        return;
+    }
+    recentRows(w, c);
+}
+
+/// A section: its heading, then content until the caller's `c.end()`.
+fn section(c: *ui.Context, title: []const u8, key: []const u8) void {
+    _ = c.open(.{ .width = .fill, .gap = 10 }, key);
+    heading(c, title);
+}
+
+fn favoriteCards(w: *Win, c: *ui.Context, per_row: usize) void {
+    const ex = w.ex;
     var flow: Flow = .{ .c = c, .per_row = per_row };
     flow.begin("home-favs");
     var k: usize = 0;
@@ -39,30 +80,10 @@ pub fn view(w: *Win, c: *ui.Context) void {
         if (card(c, "star", .warning, f.label, f.path, null)) w.tabs.navigate(f.path, null, .{}) catch {};
     }
     flow.end();
-    if (k == 0) ui.text(c, L.sidebar.text(.noPinnedFolders), .{ .size = theme.fontSize(c, 13), .color = th.muted });
-    // Drives.
-    if (ex.shared.drives.len > 0) {
-        heading(c, L.common.text(.drives));
-        var df: Flow = .{ .c = c, .per_row = per_row };
-        df.begin("home-drives");
-        for (ex.shared.drives, 0..) |d, i| {
-            df.item();
-            c.next_key_int = i;
-            var b1: [32]u8 = undefined;
-            var b2: [32]u8 = undefined;
-            const detail = if (d.total_bytes > 0) L.home.t(c, .freeOf, .{ .free = app.format.bytes(&b1, d.free_bytes), .total = app.format.bytes(&b2, d.total_bytes) }) else d.path;
-            const used: ?f32 = if (d.total_bytes > 0) 1 - @as(f32, @floatCast(@as(f64, @floatFromInt(d.free_bytes)) / @as(f64, @floatFromInt(d.total_bytes)))) else null;
-            const name = if (d.label.len > 0) c.print("{s} ({s})", .{ d.label, std.mem.trimEnd(u8, d.path, "\\/") }) else d.path;
-            if (card(c, "hard-drive", .muted, name, detail, used)) w.tabs.navigate(d.path, null, .{}) catch {};
-        }
-        df.end();
-    }
-    // Recent locations.
-    heading(c, L.home.text(.recentLocations));
-    if (w.tabs.recent.items.len == 0) {
-        ui.text(c, L.home.text(.noRecentFolders), .{ .size = theme.fontSize(c, 13), .color = th.muted });
-        return;
-    }
+}
+
+fn recentRows(w: *Win, c: *ui.Context) void {
+    const th = c.theme;
     _ = c.open(.{ .width = .fill, .gap = 2 }, "home-recent");
     for (w.tabs.recent.items, 0..) |p, i| {
         c.next_key_int = i;

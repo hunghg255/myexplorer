@@ -1,11 +1,11 @@
 //! The Recycle Bin view (VeloFiles' trash.rs list/restore/delete/empty):
 //! Windows reads `<drive>\$Recycle.Bin\<user SID>` (`$I` metadata beside
-//! `$R` data); elsewhere the freedesktop `~/.local/share/Trash/files`
-//! (`~/.Trash` on macOS).
+//! `$R` data); elsewhere the freedesktop.org Trash (trash_xdg.zig).
 const std = @import("std");
 const builtin = @import("builtin");
 const types = @import("types.zig");
 const parse = @import("trash_parse.zig");
+const xdg = @import("trash_xdg.zig");
 const drives = @import("drives.zig");
 const fs = @import("../fs/fs.zig");
 const api = @import("../../platform/win32/shell_api.zig");
@@ -25,27 +25,7 @@ pub fn list(a: Allocator, io: Io) ![]types.TrashItem {
             const bin = try std.mem.concat(a, u8, &.{ d.path, if (std.mem.endsWith(u8, d.path, "\\")) "" else "\\", "$Recycle.Bin\\", sid });
             try listBin(a, io, bin, &items);
         }
-    } else {
-        const dir = try posixTrashDir(a, io);
-        var d = Io.Dir.cwd().openDir(io, dir, .{ .iterate = true }) catch return &.{};
-        defer d.close(io);
-        var it = d.iterate();
-        while (it.next(io) catch null) |e| {
-            const st = d.statFile(io, e.name, .{ .follow_symlinks = false }) catch continue;
-            const p = try fs.joinPath(a, dir, e.name);
-            const is_dir = st.kind == .directory;
-            try items.append(a, .{
-                .id = p,
-                .name = try a.dupe(u8, e.name),
-                .original_path = p,
-                .original_dir = dir,
-                .is_dir = is_dir,
-                .size = if (is_dir) 0 else st.size,
-                .deleted_ms = @intCast(@max(0, @divTrunc(st.mtime.nanoseconds, std.time.ns_per_ms))),
-            });
-        }
-        return items.items;
-    }
+    } else try xdg.list(a, io, try xdg.homeTrash(a, io), &items);
     std.mem.sort(types.TrashItem, items.items, {}, newerFirst);
     return items.items;
 }
@@ -94,6 +74,11 @@ fn parentWin(p: []const u8) []const u8 {
 /// Puts items back where they were deleted from (a free " - Restored"
 /// name when taken); returns how many were restored.
 pub fn restore(a: Allocator, io: Io, ids: []const []const u8) !R(u32) {
+    return restoreIn(a, io, if (is_windows) "" else try xdg.homeTrash(a, io), ids);
+}
+
+/// `restore` with the trash root off Windows (tests pass a temp one).
+pub fn restoreIn(a: Allocator, io: Io, root: []const u8, ids: []const []const u8) !R(u32) {
     var restored: u32 = 0;
     const home = if (is_windows) "" else try fs.homeDir(a, io);
     for (ids) |id| {
@@ -115,18 +100,34 @@ pub fn restore(a: Allocator, io: Io, ids: []const []const u8) !R(u32) {
             if (!fs.exists(io, id)) continue;
             const name = std.fs.path.basename(id);
             if (name.len == 0) return .{ .err = try a.print("Invalid path: {s}", .{id}) };
-            original = try fs.joinPath(a, home, name);
+            // Where its .trashinfo says it came from, else the home folder.
+            const info = if (inTrash(a, root, id)) xdg.readInfo(a, io, root, id) else null;
+            original = if (info) |i| i.path else try fs.joinPath(a, home, name);
+            if (std.fs.path.dirname(original)) |parent| Io.Dir.cwd().createDirPath(io, parent) catch |err|
+                return .{ .err = try a.print("Could not create restore folder “{s}”: {s}", .{ parent, @errorName(err) }) };
         }
         const target = try uniqueRestoreTarget(a, io, original);
         if (try moveAcross(a, io, src, target)) |msg| return .{ .err = msg };
-        if (is_windows) Io.Dir.cwd().deleteFile(io, id) catch {};
+        if (is_windows) Io.Dir.cwd().deleteFile(io, id) catch {} else if (inTrash(a, root, id)) xdg.removeInfo(a, io, root, id);
         restored += 1;
     }
     return .{ .ok = restored };
 }
 
+/// Whether `id` is an entry of `<root>/files` (its info file is ours).
+fn inTrash(a: Allocator, root: []const u8, id: []const u8) bool {
+    const files = xdg.filesDir(a, root) catch return false;
+    const parent = std.fs.path.dirname(id) orelse return false;
+    return std.mem.eql(u8, std.mem.trimEnd(u8, parent, "/"), std.mem.trimEnd(u8, files, "/"));
+}
+
 /// Deletes items from the bin for good; returns how many existed.
 pub fn delete(a: Allocator, io: Io, ids: []const []const u8) !R(u32) {
+    return deleteIn(a, io, if (is_windows) "" else try xdg.homeTrash(a, io), ids);
+}
+
+/// `delete` with the trash root off Windows.
+pub fn deleteIn(a: Allocator, io: Io, root: []const u8, ids: []const []const u8) !R(u32) {
     var deleted: u32 = 0;
     for (ids) |id| {
         if (is_windows) {
@@ -138,6 +139,7 @@ pub fn delete(a: Allocator, io: Io, ids: []const []const u8) !R(u32) {
             if (existed) deleted += 1;
         } else if (fs.exists(io, id)) {
             if (try removeAny(a, io, id)) |msg| return .{ .err = msg };
+            if (inTrash(a, root, id)) xdg.removeInfo(a, io, root, id);
             deleted += 1;
         }
     }
@@ -153,20 +155,13 @@ pub fn empty(a: Allocator, io: Io) !R(void) {
         if (hr == 0 or hr == api.E_UNEXPECTED) return .ok;
         return .{ .err = try a.print("Could not empty Recycle Bin (HRESULT 0x{X:0>8}).", .{@as(u32, @bitCast(hr))}) };
     }
-    const dir = try posixTrashDir(a, io);
-    var d = Io.Dir.cwd().openDir(io, dir, .{ .iterate = true }) catch return .ok;
-    defer d.close(io);
-    var it = d.iterate();
-    while (it.next(io) catch null) |e| {
-        if (try removeAny(a, io, try fs.joinPath(a, dir, e.name))) |msg| return .{ .err = msg };
-    }
+    if (try xdg.empty(a, io, try xdg.homeTrash(a, io))) |msg| return .{ .err = msg };
     return .ok;
 }
 
+/// The folder trashed entries go to off Windows (`<home trash>/files`).
 pub fn posixTrashDir(a: Allocator, io: Io) ![]const u8 {
-    const home = try fs.homeDir(a, io);
-    const rel = if (builtin.os.tag == .macos) ".Trash" else ".local/share/Trash/files";
-    return fs.joinPath(a, home, rel);
+    return xdg.filesDir(a, try xdg.homeTrash(a, io));
 }
 
 /// `original` when free, else the first free " - Restored" name beside it.

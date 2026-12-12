@@ -30,7 +30,7 @@ pub fn loading(c: *ui.Context, label: []const u8) void {
 pub fn failed(c: *ui.Context, err: anyerror) void {
     centered(c, 12);
     icons.icon(c, "alert-circle", .{ .size = 28, .tone = .warning });
-    ui.text(c, L.nativeErrors.t(c, .readFailed, .{ .@"error" = @errorName(err) }), .{ .size = theme.fontSize(c, 13), .color = c.theme.muted, .wrap = true });
+    ui.text(c, L.nativeErrors.t(c, .readFailed, .{ .@"error" = @import("../../glue/native_errors.zig").errorText(err) }), .{ .size = theme.fontSize(c, 13), .color = c.theme.muted, .wrap = true });
     c.end();
 }
 

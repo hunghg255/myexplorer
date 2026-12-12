@@ -64,6 +64,9 @@ pub const TransferProgress = struct {
     bytes_per_sec: u64,
     skipped_count: u32,
     error_message: ?[]const u8,
+    /// Links inside copied folders that could not be made again (Windows
+    /// without the symlink privilege); their targets were not copied.
+    skipped_links: u32 = 0,
     /// Transferred `(from, to)` pairs so far, in input order.
     completed: []const TransferPair = &.{},
     /// Destinations that replaced an existing item (`overwrite`).

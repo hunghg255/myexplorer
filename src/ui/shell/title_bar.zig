@@ -10,6 +10,7 @@ const theme = @import("../theme.zig");
 const common = @import("../widgets/common.zig");
 const tab_strip = @import("../widgets/tab_strip.zig");
 const labels = @import("labels.zig");
+const tab_drag = @import("tab_drag.zig");
 const L = @import("../../i18n/i18n.zig").L;
 const Win = glue.Win;
 
@@ -35,6 +36,11 @@ pub fn view(w: *Win, c: *ui.Context) void {
     }
     c.end();
 
+    const split_id: ?u32 = switch (w.view.tab_drag.tab_target) {
+        .split => |id| id,
+        else => null,
+    };
+    w.view.tab_drag.bar_bottom = m.title_bar;
     const list = c.alloc().alloc(tab_strip.Tab, ts.tabs.items.len) catch return;
     var active: usize = 0;
     for (ts.tabs.items, list, 0..) |*t, *o, i| {
@@ -47,7 +53,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
             .tone = if (t.dual_pane) .primary else lk.tone,
             .pinned = t.pinned,
             .closable = ts.tabs.items.len > 1,
-            .drop_hover = w.view.hovered(c.print("tab:{d}", .{t.id})),
+            .drop_hover = w.view.hovered(c.print("tab:{d}", .{t.id})) or split_id == t.id,
             .key = t.id,
         };
         if (t.id == ts.active_tab_id) active = i;
@@ -58,17 +64,20 @@ pub fn view(w: *Win, c: *ui.Context) void {
         .new_tab_shortcut = labels.shortcutLabel("⌘T"),
         .close_label = L.tabs.text(.closeTab),
         .unpin_label = L.tabs.text(.unpinTab),
+        .split_target = tab_drag.splitIndex(w),
     });
+    // A drop onto a tab or the workspace (dual pane) is handled there.
+    const handled = tab_drag.followTab(w, c, r.drag);
     if (r.selected) |i| ts.selectTab(ts.tabs.items[i].id);
     if (r.closed) |i| ts.closeTab(ts.tabs.items[i].id) catch {};
     if (r.unpinned) |i| ts.togglePinTab(ts.tabs.items[i].id);
     if (r.new_tab) ts.openNewTab(null, null) catch {};
-    if (r.moved) |mv| if (mv.from < ts.tabs.items.len) ts.reorderTab(ts.tabs.items[mv.from].id, mv.to);
+    if (r.moved) |mv| if (!handled and mv.from < ts.tabs.items.len) ts.reorderTab(ts.tabs.items[mv.from].id, mv.to);
     if (r.menu) |i| {
         w.view.tab_menu_for = ts.tabs.items[i].id;
         w.view.tab_menu.openAt(r.menu_at);
     }
-    if (r.drag) |d| if (d.released and d.outside and d.pos.y > m.title_bar + 24) detach(w, ts.tabs.items[d.index].id);
+    if (r.drag) |d| if (!handled and d.released and d.outside and d.pos.y > m.title_bar + 24 and d.index < ts.tabs.items.len) detach(w, ts.tabs.items[d.index].id);
     _ = c.leaf(.{ .width = .{ .px = captionRoom(w) } }, .none, "caption-room");
     tabMenu(w, c);
 }

@@ -1,7 +1,8 @@
 //! Quick Look's bodies for pictures: an image fitted to the body with zoom
-//! (buttons, Ctrl+wheel), PDF pages with Prev/Next, and videos and audio,
-//! which myzig cannot play: their poster (the shell's thumbnail) and
-//! "Open externally".
+//! (buttons, Ctrl+wheel), PDF pages with Prev/Next, and videos and audio:
+//! their poster (the shell's thumbnail) and "Open externally". WAV, Ogg
+//! and MP3 audio also plays inline (`audio_player`); myzig has no video
+//! decoder, so videos say so and open externally.
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
@@ -15,6 +16,7 @@ const L = @import("../../i18n/i18n.zig").L;
 const State = @import("state.zig").State;
 const pixels = @import("pixels.zig");
 const bodies = @import("bodies.zig");
+const audio_player = @import("audio_player.zig");
 
 const zoom_steps = [_]f32{ 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8 };
 
@@ -105,9 +107,12 @@ pub fn av(c: *ui.Context, s: *State, e: fs.FileEntry, kind: []const u8, p: *cons
     ui.text(c, e.name, .{ .size = theme.fontSize(c, 14), .weight = .semibold });
     var b: [32]u8 = undefined;
     ui.text(c, c.print("{s} • {s}", .{ kind, app.format.bytes(&b, e.size) }), .{ .size = theme.fontSize(c, 12), .color = th.muted });
-    if (p.mode == .video) ui.text(c, L.quickLook.text(.videoUnsupported), .{ .size = theme.fontSize(c, 12), .color = th.muted });
+    const inline_audio = p.mode == .audio and audio_player.canPlay(e.path);
+    if (p.mode == .video) ui.text(c, L.quickLook.text(.videoNoInline), .{ .size = theme.fontSize(c, 12), .color = th.muted });
+    if (p.mode == .audio and !inline_audio) ui.text(c, L.quickLook.text(.audioNoInline), .{ .size = theme.fontSize(c, 12), .color = th.muted });
     c.end();
-    const open = ui.button(c, L.common.text(.openExternally), .{ .size = theme.fontSize(c, 12), .variant = .primary, .icon = "external-link" }).clicked;
+    if (inline_audio) audio_player.controls(c, &s.audio, s.gpa, s.io, e.path);
+    const open = ui.button(c, L.common.text(.openExternally), .{ .size = theme.fontSize(c, 12), .variant = if (inline_audio) .secondary else .primary, .icon = "external-link" }).clicked;
     c.end();
     return open;
 }

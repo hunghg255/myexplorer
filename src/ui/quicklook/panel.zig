@@ -1,5 +1,6 @@
 //! The details pane's preview of the chosen entry: a picture (images, PDF
-//! first pages, posters), a small 3D view to orbit, the first 8 KB of text,
+//! first pages, posters), a small 3D view to orbit, the first 8 KB of text
+//! (Markdown rendered),
 //! a few rows of a table, or why there is none; then its dimensions or
 //! geometry. Uses a `State.initPanel` state of its own.
 const std = @import("std");
@@ -44,7 +45,8 @@ fn content(c: *ui.Context, s: *State, w: f32) void {
         .model3d => if (p.model) |*m| {
             model_view.viewport(c, s, m, @max(w - 2, 40), box_height - 2, true);
         } else note(c, L.detailsPane.text(.preview3dUnavailable)),
-        .code, .text, .markdown => text(c, p),
+        .code, .text => text(c, p),
+        .markdown => markdown(c, s, p),
         .table => table(c, p),
         else => if (picture(s, p)) |img| {
             const f = pixels.fit(c, img.width, img.height, w - 16, box_height - 16, 2 * c.scale);
@@ -76,6 +78,16 @@ fn text(c: *ui.Context, p: *const preview.Preview) void {
     ui.text(c, L.detailsPane.text(.first8kb), .{ .size = theme.fontSize(c, 10), .weight = .semibold, .color = th.muted });
     const shown = p.content[0..@min(p.content.len, 8 * 1024)];
     ui.text(c, shown, .{ .size = theme.fontSize(c, 11), .mono = true, .wrap = true, .color = th.text });
+    c.end();
+}
+
+/// Markdown rendered (as Quick Look does), small, clipped to the box.
+fn markdown(c: *ui.Context, s: *State, p: *const preview.Preview) void {
+    _ = c.open(.{ .width = .fill, .height = .fill, .padding = .all(10), .clip = true }, "ql-panel-md");
+    var n = @min(p.content.len, 8 * 1024);
+    while (n > 0 and n < p.content.len and (p.content[n] & 0xC0) == 0x80) n -= 1;
+    const shown = p.content[0..n];
+    _ = ui.markdown(c, shown, .{ .state = if (s.md) |*m| m else null, .size = theme.fontSize(c, 11) });
     c.end();
 }
 

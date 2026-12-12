@@ -32,5 +32,6 @@ test {
     _ = @import("media.zig");
     _ = @import("model_view.zig");
     _ = @import("panel.zig");
+    _ = @import("audio_player.zig");
     _ = @import("tests.zig");
 }

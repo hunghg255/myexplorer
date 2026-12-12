@@ -80,7 +80,7 @@
  "treemapA11y": "{path} 的磁盘空间占用树图",
  "inParent": "位于 {parent}",
  "clickToOpen": "点击进入 {target}",
- "filesCount": "{count} 个文件",
+ "filesCount": "{count, plural, other {# 个文件}}",
  "upToParentMenu": "返回上级文件夹",
  "openFolderInApp": "在 MyExplorer 中打开文件夹",
  "openFolderInTerminal": "在终端中打开文件夹",

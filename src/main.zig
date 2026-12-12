@@ -11,6 +11,7 @@ const mainthread = @import("mainthread");
 const build_options = @import("build_options");
 const jobs = @import("core/jobs.zig");
 const glue = @import("glue/glue.zig");
+const app = @import("app/app.zig");
 const root_view = @import("ui/root.zig");
 const icons_more = @import("ui/icons_more.zig");
 const updater_net = @import("glue/updater_net.zig");
@@ -35,6 +36,8 @@ const Main = struct {
     alive: bool = false,
     /// `--background` (launch at login): the first window starts hidden.
     start_hidden: bool = false,
+    /// Decides what a second launch opens (single-window mode, tray).
+    relaunch: app.windows.RelaunchCoordinator = .{},
 
     fn hooks(m: *Main) glue.Hooks {
         return .{
@@ -60,14 +63,18 @@ const Main = struct {
     }
 
     /// Before the Explorer goes: closes the windows (their sessions are
-    /// saved), stops the jobs and runs the results they posted, so that
-    /// nothing touches the Explorer after it is destroyed and every job
-    /// frees what it holds (also when `run` failed, as a failing
-    /// `--myzig-script` step makes it).
+    /// saved), asks every long-lived worker to stop (watchers, scans,
+    /// transfers, the search index), then stops the jobs and runs the
+    /// results they posted, so that nothing touches the Explorer after it
+    /// is destroyed and every job frees what it holds (also when `run`
+    /// failed, as a failing `--myzig-script` step makes it). Watchers
+    /// still blocked in an OS wait would otherwise keep `jobs.deinit`
+    /// waiting forever, and the process the single-instance lock.
     fn shutdown(m: *Main) void {
         while (m.slots.items.len > 0) m.slots.items[m.slots.items.len - 1].win.close();
         m.slots.deinit(m.gpa);
         m.slots = .empty;
+        stopWorkers(m.ex);
         jobs.deinit();
         if (builtin.os.tag == .windows or builtin.os.tag == .linux or builtin.os.tag == .macos) {
             var flag: std.atomic.Value(bool) = .init(false);
@@ -167,7 +174,10 @@ const Main = struct {
         const m = slot.main;
         if (!m.alive) return;
         switch (e) {
-            .focus => m.ex.onFocus(true),
+            .focus => {
+                m.ex.registry.setFocused(slot.model.id);
+                m.ex.onFocus(true);
+            },
             .blur => m.ex.onFocus(false),
             else => {},
         }
@@ -197,30 +207,68 @@ const Main = struct {
         glue.shell_actions.importDropped(w, paths, w.tabs.currentPath(), false);
     }
 
-    /// Another launch handed its command line over: its target opens in
-    /// a new tab of the first window, which comes forward.
+    /// Another launch handed its command line over (VeloFiles'
+    /// RelaunchCoordinator): with no window on screen (or none at all, or
+    /// hidden in the tray) the active one comes back; otherwise a new
+    /// window opens, or with single-window mode a new tab of the active
+    /// window. A target opens in the active window in single-window mode
+    /// or when none was on screen, else in a new window.
     fn onSecondInstance(m: *Main, si: myzig.SecondInstance) void {
         const target = glue.launch.parse(m.gpa, userArgs(si.args), si.working_dir) catch null;
         defer if (target) |t| m.gpa.free(t.path);
-        if (m.slots.items.len == 0) {
-            m.ex.openWindow(.{}) catch {};
-            return;
-        }
-        const s = m.slots.items[0];
-        if (target) |t| {
-            const o = glue.launch.resolve(m.io, t);
-            s.model.tabs.openNewTab(o.dir, o.select) catch {};
-            // A folder: what the caller had selected there (Explorer's
-            // "Show in folder" with several items).
-            if (o.select == null) glue.shell_actions.captureSelection(s.model, o.dir);
-        }
+        const hidden = if (m.ex.services) |svc| svc.hidden else false;
+        const visible = m.slots.items.len > 0 and !hidden;
+        const steps = m.relaunch.handleSecondInstance(m.ex.now(), visible, m.ex.prefs.single_window_mode, target != null);
+        for (steps.slice()) |step| switch (step) {
+            .show => m.showActive(),
+            .new_tab => if (m.activeSlot()) |s| s.model.tabs.openNewTab(null, null) catch {},
+            .new_window => m.ex.openWindow(.{}) catch {},
+            .target_in_active => m.openTarget(glue.launch.resolve(m.io, target.?), false),
+            .target_in_new_window => m.openTarget(glue.launch.resolve(m.io, target.?), true),
+        };
+        m.ex.redraw();
+    }
+
+    /// The focused window, else the last one opened.
+    fn activeSlot(m: *Main) ?*Slot {
+        const id = m.ex.registry.currentId();
+        for (m.slots.items) |s| if (std.mem.eql(u8, s.model.id, id)) return s;
+        return if (m.slots.items.len > 0) m.slots.items[m.slots.items.len - 1] else null;
+    }
+
+    /// Brings the active window back (from the tray too); opens one when
+    /// there is none.
+    fn showActive(m: *Main) void {
         if (m.ex.services) |svc| if (svc.hidden) {
             svc.hidden = false;
             svc.search.setIdle(false);
         };
+        const s = m.activeSlot() orelse {
+            m.ex.openWindow(.{}) catch {};
+            return;
+        };
         s.win.show();
         s.win.focus();
-        m.ex.redraw();
+    }
+
+    /// Opens a launch target in a new tab of the active window, or in a
+    /// new window. A folder also selects what the caller had selected
+    /// there (Explorer's "Show in folder" with several items).
+    fn openTarget(m: *Main, o: glue.launch.Open, new_window: bool) void {
+        if (new_window or m.slots.items.len == 0) {
+            const before = m.slots.items.len;
+            m.ex.openWindow(.{ .initial_path = o.dir, .select_path = o.select }) catch return;
+            if (m.slots.items.len > before) {
+                const s = m.slots.items[m.slots.items.len - 1];
+                if (o.select == null) glue.shell_actions.captureSelection(s.model, o.dir);
+            }
+            m.showActive();
+            return;
+        }
+        const s = m.activeSlot() orelse return;
+        s.model.tabs.openNewTab(o.dir, o.select) catch {};
+        if (o.select == null) glue.shell_actions.captureSelection(s.model, o.dir);
+        m.showActive();
     }
 
     fn onAppearance(m: *Main, dark: bool) void {
@@ -228,6 +276,13 @@ const Main = struct {
         m.ex.redraw();
     }
 };
+
+/// Asks every long-lived worker of the Explorer and its services to
+/// stop, without freeing anything (see `Main.shutdown`).
+fn stopWorkers(ex: *glue.Explorer) void {
+    ex.stopWorkers();
+    if (ex.services) |s| if (s.search.engine) |e| e.stopIndex();
+}
 
 /// The window material of the backdrop preference.
 fn materialOf(ex: *const glue.Explorer) myzig.Material {

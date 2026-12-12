@@ -48,6 +48,39 @@ pub fn fitText(c: *ui.Context, s: []const u8, style: ui.TextStyle, max_w: f32) v
     ui.text(c, ellipsize(c, s, style, max_w), style);
 }
 
+/// Centered lines of `s` no wider than `max_w`, broken at spaces (or
+/// between characters for text without spaces, such as Chinese). The
+/// parent centers its children; myzig's wrapped text is left-aligned.
+pub fn centeredText(c: *ui.Context, s: []const u8, style: ui.TextStyle, max_w: f32) void {
+    var plain = style;
+    plain.wrap = false;
+    var rest = std.mem.trim(u8, s, " ");
+    while (rest.len > 0) {
+        const n = lineEnd(c, rest, plain, max_w);
+        ui.text(c, std.mem.trimEnd(u8, rest[0..n], " "), plain);
+        rest = std.mem.trimStart(u8, rest[n..], " ");
+    }
+}
+
+/// The bytes of the first line of `s` that fit `max_w`: the last space
+/// that fits, else the last character that fits (at least one).
+fn lineEnd(c: *ui.Context, s: []const u8, style: ui.TextStyle, max_w: f32) usize {
+    if (c.text.caretX(s, style, s.len) <= max_w) return s.len;
+    var last_space: ?usize = null;
+    var last_fit: usize = 0;
+    var i: usize = 0;
+    while (i < s.len) {
+        const len = std.unicode.utf8ByteSequenceLength(s[i]) catch 1;
+        const next = @min(s.len, i + len);
+        if (c.text.caretX(s, style, next) > max_w) break;
+        if (s[i] == ' ') last_space = i;
+        last_fit = next;
+        i = next;
+    }
+    if (last_space) |sp| if (sp > 0) return sp;
+    return @max(last_fit, @min(s.len, std.unicode.utf8ByteSequenceLength(s[0]) catch 1));
+}
+
 pub const IconButtonOptions = struct {
     /// The button's side.
     size: f32 = 28,

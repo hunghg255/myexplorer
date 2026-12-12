@@ -44,7 +44,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     var b1: [32]u8 = undefined;
     if (info) |i| {
         parts.fact(c, L.common.text(.size), L.properties.t(c, .sizeBytes, .{ .formatted = app.format.bytes(&b1, i.total_bytes), .bytes = c.print("{d}", .{i.total_bytes}) }));
-        if (i.is_dir) parts.fact(c, L.properties.text(.contains), L.properties.t(c, .containsValue, .{ .files = c.print("{d}", .{i.file_count}), .folders = c.print("{d}", .{i.folder_count}) }));
+        if (i.is_dir) parts.fact(c, L.properties.text(.contains), L.properties.t(c, .containsValue, .{ .files = i.file_count, .folders = i.folder_count }));
         var d1: [32]u8 = undefined;
         var d2: [32]u8 = undefined;
         if (i.created_ms > 0) parts.fact(c, L.properties.text(.created), app.format.date(&d1, i.created_ms, w.ex.tz_min));

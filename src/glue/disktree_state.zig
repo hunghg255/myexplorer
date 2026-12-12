@@ -292,6 +292,11 @@ pub const Sessions = struct {
     }
 };
 
+/// This machine's hardware threads.
+pub fn cpuCount() u32 {
+    return @intCast(disktree.cpuCount());
+}
+
 /// Scan workers for a preset on this machine (app prefs' rule).
 pub fn resolveWorkers(preset: app.prefs.WorkerPreset) u32 {
     return app.prefs.diskTreeWorkers(preset, disktree.cpuCount());

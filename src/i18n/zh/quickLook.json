@@ -52,5 +52,7 @@
  "verts": "{count} 顶点",
  "objects": "{count} 个对象",
  "simplified": "已简化 ({count}k 三角面)",
- "modelHints": "左键拖拽：旋转 • 右键拖拽：平移 • 滚轮：缩放"
+ "modelHints": "左键拖拽：旋转 • 右键拖拽：平移 • 滚轮：缩放",
+ "videoNoInline": "快速查看无法播放视频，请在视频播放器中打开。",
+ "audioNoInline": "快速查看无法播放此音频格式，请在音频播放器中打开。"
 }

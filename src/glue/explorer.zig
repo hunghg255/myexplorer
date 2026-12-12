@@ -23,6 +23,7 @@ const trash_bin = @import("trash_bin.zig");
 const sys_icons = @import("sys_icons.zig");
 const os_lists = @import("os_lists.zig");
 const shell_actions = @import("shell_actions.zig");
+const native_errors = @import("native_errors.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
@@ -172,6 +173,25 @@ pub const Explorer = struct {
         if (o.git) ex.git.start(ex);
         if (o.prewarm_icons) sys_icons.prewarm(ex);
         return ex;
+    }
+
+    /// The app quits: asks every long-lived worker to stop (folder and
+    /// git watchers, git queries, DiskTree scans, transfers, deletes,
+    /// folder sizes, recycle and archive jobs) without freeing anything,
+    /// so that `jobs.deinit` returns promptly. Call after the windows
+    /// closed and before `jobs.deinit`; `destroy` frees afterwards.
+    pub fn stopWorkers(ex: *Explorer) void {
+        ex.backend.setWatchedDirs(&.{});
+        if (ex.git.g) |g| {
+            g.stopAllWatchers();
+            g.cancelAllJobs();
+        }
+        ex.disktree.cancelAll();
+        for (ex.tasks.items) |t| ex.backend.cancelTransfer(t.task.job);
+        for (ex.deletes.items) |d| ex.backend.cancelDelete(d.job);
+        ex.sizes.cancelAll(ex.backend);
+        for (ex.trash_jobs.items) |t| ex.os.cancelTrash(ex.os.ctx, t.id);
+        ex.archives.cancelAll();
     }
 
     pub fn destroy(ex: *Explorer) void {
@@ -328,7 +348,10 @@ pub const Explorer = struct {
 
     /// Toast in window `w`.
     pub fn toast(ex: *Explorer, w: *Win, message: []const u8, tone: app.toasts.Tone) void {
-        _ = w.ui.toasts.show(message, ex.now(), .{ .tone = tone }) catch {};
+        // Core speaks English and sometimes bare error names: localize.
+        const text = native_errors.localize(ex.gpa, message) catch null;
+        defer if (text) |t| ex.gpa.free(t);
+        _ = w.ui.toasts.show(text orelse message, ex.now(), .{ .tone = tone }) catch {};
         ex.ensureTick();
         ex.redraw();
     }

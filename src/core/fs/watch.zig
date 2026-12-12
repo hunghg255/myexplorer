@@ -13,6 +13,8 @@ const w32 = @import("../../platform/win32/fs.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const is_windows = builtin.os.tag == .windows;
+/// WaitForMultipleObjects: the time ran out.
+const wait_timeout: u32 = 0x102;
 
 /// The dirty set, shared by the watcher and its workers (refcounted so a
 /// worker that is still stopping never outlives it).
@@ -102,8 +104,11 @@ const DirWatch = struct {
         defer _ = w32.FindCloseChangeNotification(change);
         // The stop event first, so a flood of changes never delays a stop.
         const handles = [_]w32.HANDLE{ d.stop_event.?, change };
-        while (!d.stop_flag.load(.acquire)) {
-            const r = w32.WaitForMultipleObjects(2, &handles, 0, w32.INFINITE);
+        // Bounded waits: a watcher nobody stopped still quits once the
+        // jobs shut down (`jobs.shouldStop`), so the app never hangs at exit.
+        while (!d.stop_flag.load(.acquire) and !jobs.shouldStop(j)) {
+            const r = w32.WaitForMultipleObjects(2, &handles, 0, jobs.poll_ms);
+            if (r == wait_timeout) continue;
             if (r != 1 or d.stop_flag.load(.acquire)) break;
             d.sink.mark(d.key);
             if (w32.FindNextChangeNotification(change) == 0) break; // folder gone

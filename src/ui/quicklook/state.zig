@@ -13,6 +13,7 @@ const preview = @import("../../core/preview/preview.zig");
 const fs = @import("../../core/fs/fs.zig");
 const pixels = @import("pixels.zig");
 const raster = @import("raster.zig");
+const audio_player = @import("audio_player.zig");
 
 const Allocator = std.mem.Allocator;
 
@@ -55,6 +56,8 @@ pub const State = struct {
     dialog: ui.OverlayState = .{},
     picture: pixels.Slot = .{ .key = 0 },
     render: pixels.Slot = .{ .key = 0 },
+    /// The inline audio player (Quick Look only).
+    audio: audio_player.Audio = .{},
 
     /// Quick Look's state: whole previews (512 KB of text, pages 1200 wide).
     pub fn init(gpa: Allocator, io: std.Io) State {
@@ -68,6 +71,7 @@ pub const State = struct {
 
     pub fn deinit(s: *State) void {
         s.clear();
+        s.audio.deinit();
         s.* = undefined;
     }
 
@@ -107,6 +111,7 @@ pub const State = struct {
 
     /// Forgets the entry: the next `sync` reads again.
     pub fn clear(s: *State) void {
+        s.audio.stop();
         if (s.task) |t| t.abandon();
         if (s.page_task) |t| t.abandon();
         s.task = null;

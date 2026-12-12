@@ -89,7 +89,7 @@ fn toasts(w: *Win, c: *ui.Context) void {
         .warning => .warning,
         .@"error" => .err,
     } };
-    const r = feedback.toastStack(c, list, .{ .bottom = theme.metrics(c).status_bar + 12, .dismiss_label = L.toast.text(.dismiss) });
+    const r = feedback.toastStack(c, list, .{ .bottom = @max(theme.metrics(c).status_bar, w.view.dock_height) + 12, .dismiss_label = L.toast.text(.dismiss) });
     if (r.dismissed) |i| if (i < items.len) w.ui.toasts.dismiss(items[i].id);
 }
 

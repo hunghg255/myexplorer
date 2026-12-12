@@ -8,6 +8,16 @@ const tabs_ops = @import("../../app/tabs_ops.zig");
 const icons = @import("../icons.zig");
 const L = @import("../../i18n/i18n.zig").L;
 
+/// A drive as the sidebar and Home show it: "Local Disk (C:)"; the Unix
+/// root "/" (label "Root" from core) reads "Root (/)", localized.
+pub fn driveName(c: *ui.Context, d: app.shared.Drive) []const u8 {
+    const trimmed = std.mem.trimEnd(u8, d.path, "\\/");
+    const letter = if (trimmed.len == 0) d.path else trimmed;
+    if (d.label.len == 0) return d.path;
+    const label = if (std.mem.eql(u8, d.label, "Root")) L.fileList.text(.root) else d.label;
+    return c.print("{s} ({s})", .{ label, letter });
+}
+
 pub fn tagName(c: app.tags.Color) []const u8 {
     return switch (c) {
         .red => L.tags.text(.red),
@@ -62,4 +72,17 @@ pub fn isDriveRoot(path: []const u8) bool {
 
 pub fn shortcutLabel(comptime mac: []const u8) []const u8 {
     return ui.keys.label(mac);
+}
+
+test "counts use plural forms" {
+    const gpa = std.testing.allocator;
+    const one = try L.diskTree.alloc(gpa, .filesCount, .{ .count = 1 });
+    defer gpa.free(one);
+    try std.testing.expectEqualStrings("1 file", one);
+    const many = try L.diskTree.alloc(gpa, .summary, .{ .size = "3 KB", .files = 2, .dirs = 1 });
+    defer gpa.free(many);
+    try std.testing.expectEqualStrings("3 KB · 2 files · 1 folder", many);
+    const zh = try L.detailsPane.allocIn(gpa, "zh", .contentsValue, .{ .folders = 1, .files = 2 });
+    defer gpa.free(zh);
+    try std.testing.expectEqualStrings("1 个文件夹，2 个文件", zh);
 }

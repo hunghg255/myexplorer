@@ -53,6 +53,11 @@ pub fn view(w: *Win, c: *ui.Context) void {
             ui.text(c, if (files > 0) c.print("{s}  {s}", .{ sel, app.format.bytes(&buf, bytes) }) else sel, st);
         }
     }
+    if (app.paths.isHomeView(path)) {
+        // Home lists cards, not entries: count what it shows.
+        const n = ex.prefs.quick_grid.items.len + ex.prefs.favorites.items.len + ex.shared.drives.len + ts.recent.items.len;
+        ui.text(c, if (n == 1) L.statusBar.text(.countSingle) else L.statusBar.t(c, .countMany, .{ .count = c.print("{d}", .{n}) }), st);
+    }
     const clip = ex.clipboard.paths.items.len;
     if (clip > 0 and ex.clipboard.hasInternal()) {
         const cut = ex.clipboard.mode == .cut;
@@ -61,6 +66,10 @@ pub fn view(w: *Win, c: *ui.Context) void {
     ui.spacer(c);
     if (!app.paths.isNonDirectoryPath(path)) gitPill(w, c, path);
     shelfButton(w, c);
+    if (app.paths.isHomeView(path)) {
+        paneToggles(w, c);
+        return;
+    }
     if (app.paths.isVirtualView(path)) return;
     const lay = ts.layout(id);
     var mode: usize = @backingInt(lay.view_mode);
@@ -73,8 +82,14 @@ pub fn view(w: *Win, c: *ui.Context) void {
     if (menu_row.segmented(c, segs, &mode)) {
         ex.layouts.setViewMode(ts.paneState(id).path, std.enums.values(app.folder_layouts.ViewMode)[mode]) catch {};
     }
-    if (common.iconButton(c, "columns-2", .{ .size = 24, .icon_size = 14, .selected = dual, .label = L.statusBar.text(.dualPane) }).clicked) ts.toggleDualPane() catch {};
-    if (common.iconButton(c, "panel-right", .{ .size = 24, .icon_size = 14, .selected = ex.prefs.details_open, .label = L.statusBar.text(.toggleDetailsPane) }).clicked) ex.prefs.toggleDetailsPane();
+    paneToggles(w, c);
+}
+
+/// Dual pane and details pane toggles.
+fn paneToggles(w: *Win, c: *ui.Context) void {
+    const dual = w.tabs.activeTab().dual_pane;
+    if (common.iconButton(c, "columns-2", .{ .size = 24, .icon_size = 14, .selected = dual, .label = L.statusBar.text(.dualPane) }).clicked) w.tabs.toggleDualPane() catch {};
+    if (common.iconButton(c, "panel-right", .{ .size = 24, .icon_size = 14, .selected = w.ex.prefs.details_open, .label = L.statusBar.text(.toggleDetailsPane) }).clicked) w.ex.prefs.toggleDetailsPane();
 }
 
 /// The repository's branch, ahead / behind and change counts (click: refresh).

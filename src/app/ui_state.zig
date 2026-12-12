@@ -34,6 +34,7 @@ pub const ConflictPrompt = struct {
     existing: FileEntry,
     source_folder_label: ?[]const u8 = null,
     dest_folder_label: ?[]const u8 = null,
+    /// 0-based position of this conflict among `total_conflicts`.
     conflict_index: usize,
     total_conflicts: usize,
 };

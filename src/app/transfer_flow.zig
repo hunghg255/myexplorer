@@ -154,7 +154,7 @@ pub const Planner = struct {
                 .dest_dir = p.dest,
                 .source = se.?,
                 .existing = de.?,
-                .conflict_index = p.seen,
+                .conflict_index = p.seen - 1,
                 .total_conflicts = p.total_conflicts,
             } };
         }

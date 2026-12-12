@@ -26,6 +26,8 @@ pub const shell_actions = @import("shell_actions.zig");
 pub const sys_icons = @import("sys_icons.zig");
 pub const os_fake = @import("os_fake.zig");
 pub const services = @import("services.zig");
+pub const native_errors = @import("native_errors.zig");
+pub const hist_text = @import("hist_text.zig");
 
 test {
     _ = explorer;
@@ -42,4 +44,6 @@ test {
     _ = @import("shell_actions.zig");
     _ = @import("sys_icons.zig");
     _ = @import("name_order.zig");
+    _ = @import("native_errors.zig");
+    _ = @import("hist_text.zig");
 }

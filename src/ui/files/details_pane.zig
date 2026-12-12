@@ -57,7 +57,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
         files += 1;
         bytes += e.size;
     };
-    fact(c, L.detailsPane.text(.contents), L.detailsPane.t(c, .contentsValue, .{ .folders = c.print("{d}", .{folders}), .files = c.print("{d}", .{files}) }));
+    fact(c, L.detailsPane.text(.contents), L.detailsPane.t(c, .contentsValue, .{ .folders = folders, .files = files }));
     var b: [32]u8 = undefined;
     fact(c, L.detailsPane.text(.filesTotalSize), app.format.bytes(&b, bytes));
     fact(c, L.common.text(.path), path);

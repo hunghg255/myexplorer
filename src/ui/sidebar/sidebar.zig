@@ -238,7 +238,7 @@ fn driveRow(w: *Win, c: *ui.Context, d: app.shared.Drive, on: bool) void {
     if (on) c.node(box).style.background = tk.sidebar_accent else if (it.hovered) c.node(box).style.background = tk.hover;
     _ = c.open(.{ .direction = .row, .width = .fill, .gap = 10, .align_items = .center }, null);
     icons.icon(c, "hard-drive", .{ .size = 16, .tone = .muted });
-    const name = if (d.label.len > 0) c.print("{s} ({s})", .{ d.label, std.mem.trimEnd(u8, d.path, "\\/") }) else d.path;
+    const name = labels.driveName(c, d);
     common.fitText(c, name, .{ .size = theme.fontSize(c, 13), .weight = if (on) .medium else .regular }, 170);
     c.end();
     if (d.total_bytes > 0) {

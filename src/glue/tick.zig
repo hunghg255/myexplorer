@@ -72,6 +72,7 @@ pub fn tick(ex: *Explorer) void {
     changed = dirChanges(ex) or changed;
     if (ex.services) |s| changed = s.tick(now) or changed;
     persistence.save(ex);
+    @import("taskbar.zig").apply(ex, now);
     if (changed) ex.redraw();
     ensureTick(ex);
 }

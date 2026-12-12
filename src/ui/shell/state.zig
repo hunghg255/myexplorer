@@ -135,6 +135,8 @@ pub const DiskTreeUi = struct {
     metric_select: ui.SelectState = .{},
     sort_select: ui.SelectState = .{},
     depth_select: ui.SelectState = .{},
+    /// The scan workers preset menu in the toolbar.
+    worker_menu: ui.Menu = .{},
     list: vlist.State = .{},
 
     pub fn menuPath(d: *const DiskTreeUi) []const u8 {
@@ -154,6 +156,8 @@ pub const ViewState = struct {
     strip: tab_strip.State = .{},
     tab_menu: ui.Menu = .{},
     tab_menu_for: ?u32 = null,
+    /// Tab drags onto tabs and the workspace, pane-header drags.
+    tab_drag: @import("tab_drag.zig").State = .{},
     crumbs: breadcrumb.State = .{},
     crumb_items: std.ArrayList(breadcrumb.MenuItem) = .empty,
     crumb_arena: std.heap.ArenaAllocator,
@@ -175,6 +179,9 @@ pub const ViewState = struct {
     dialog_name: ui.TextBuffer = .{},
     dialog_focus: bool = false,
     conflict_all: bool = false,
+    /// Height of the shelf, banners and status bar under the files (last
+    /// frame), so toasts stack above them.
+    dock_height: f32 = 0,
     confirm_dlg: ui.OverlayState = .{},
     entry_dlg: ui.OverlayState = .{},
     conflict_dlg: ui.OverlayState = .{},

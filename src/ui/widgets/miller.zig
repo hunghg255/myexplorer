@@ -28,6 +28,7 @@ pub const State = struct {
     /// The column the keyboard moves in.
     focus_column: usize = 0,
     last_count: usize = 0,
+    last_width: f32 = 0,
     scroll_target: ?f32 = null,
 };
 
@@ -171,15 +172,21 @@ pub const Miller = struct {
         c.changed = true;
     }
 
-    /// Glides to the last column when columns come.
+    /// Glides to the last column when columns come, and keeps it in view
+    /// when the view narrows (a pane opening beside it).
     fn follow(m: *Miller) void {
         const c = m.c;
         const total = m.opts.column_width * @as(f32, @floatFromInt(m.columns.len));
-        const view_w = if (c.rects.get(m.id)) |r| r.w else c.size.w;
+        // Until laid out, the view's width is unknown: decide next frame.
+        const view_w = (c.rects.get(m.id) orelse {
+            c.animationFrame();
+            return;
+        }).w;
         const max = @max(0, total - view_w);
-        if (m.columns.len != m.s.last_count) {
-            if (m.columns.len > m.s.last_count) m.s.scroll_target = max;
+        if (m.columns.len != m.s.last_count or view_w != m.s.last_width) {
+            if (m.columns.len > m.s.last_count or view_w < m.s.last_width) m.s.scroll_target = max;
             m.s.last_count = m.columns.len;
+            m.s.last_width = view_w;
         }
         const target = @min(m.s.scroll_target orelse return, max);
         const at = c.scroll.get(m.id) orelse 0;
@@ -265,4 +272,16 @@ test "new columns scroll into view" {
     const r = t.findText("c3 r0") orelse return error.TextNotFound;
     try testing.expect(r.x + r.w <= 500);
     try testing.expect(t.findText("c0 r1") == null or t.findText("c0 r1").?.x < 0);
+}
+
+test "the last column shows from the first frame" {
+    var d = Demo.init();
+    d.n = 5;
+    for (d.cols[0..4]) |*col| col.selected = 1;
+    var t: ui.Tester = undefined;
+    try t.init(testing.allocator, .init(&d, Demo.view), .{ .width = 500, .height = 300 });
+    defer t.deinit();
+    t.settle(2);
+    const r = t.findText("c4 r0") orelse return error.TextNotFound;
+    try testing.expect(r.x >= 0 and r.x + r.w <= 500);
 }

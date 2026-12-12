@@ -52,5 +52,7 @@
  "verts": "{count} verts",
  "objects": "{count} objects",
  "simplified": "Simplified ({count}k tris)",
- "modelHints": "Drag: Orbit • Right-drag: Pan • Scroll: Zoom"
+ "modelHints": "Drag: Orbit • Right-drag: Pan • Scroll: Zoom",
+ "videoNoInline": "Videos can't play inside Quick Look. Open it in your video player.",
+ "audioNoInline": "This audio format can't play inside Quick Look. Open it in your audio player."
 }

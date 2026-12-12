@@ -9,6 +9,7 @@ const myzig = @import("myzig");
 const ui = myzig.ui;
 const app = @import("../../app/app.zig");
 const glue = @import("../../glue/glue.zig");
+const fs = @import("../../core/fs/fs.zig");
 const theme = @import("../theme.zig");
 const icons = @import("../icons.zig");
 const common = @import("../widgets/common.zig");
@@ -31,7 +32,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     toolbar(w, c, items);
     _ = c.leaf(.{ .width = .fill, .height = .{ .px = 1 }, .background = c.theme.border }, .none, null);
     if (ex.bin.loaded == null) return stateBox(c, "loader-circle", L.trash.text(.loading), "");
-    if (ex.bin.err) |e| return stateBox(c, "alert-circle", e, "");
+    if (ex.bin.err) |e| return stateBox(c, "alert-circle", glue.native_errors.shown(e), "");
     if (ex.bin.items.len == 0) return stateBox(c, "trash-2", L.trash.text(.emptyTitle), L.trash.text(.emptyDesc));
     header(w, c);
     if (items.len == 0) return stateBox(c, "search", L.trash.text(.noMatchTitle), L.trash.text(.noMatchDesc));
@@ -145,7 +146,11 @@ fn row(w: *Win, c: *ui.Context, list: []const Item, it: Item, i: usize) void {
     const in = c.interact(box, .{ .focusable = true });
     if (in.hovered and !sel) c.node(box).style.background = tk.hover;
     _ = c.open(.{ .direction = .row, .grow = 1, .width = .fill, .gap = 8, .align_items = .center, .clip = true }, null);
-    const fi = icons.forFile(it.name, it.is_dir, if (it.is_dir) .folder else .file);
+    // The same icon the file list shows: by the kind its extension gives.
+    const ext = std.fs.path.extension(it.name);
+    var lb: [16]u8 = undefined;
+    const low = if (ext.len > 1 and ext.len <= lb.len) std.ascii.lowerString(&lb, ext[1..]) else "";
+    const fi = icons.forFile(it.name, it.is_dir, icons.kindOf(fs.classifyKind(it.is_dir, low)));
     icons.icon(c, fi.name, .{ .size = 16, .tone = fi.tone });
     ui.text(c, it.name, .{ .size = theme.fontSize(c, 13) });
     c.end();

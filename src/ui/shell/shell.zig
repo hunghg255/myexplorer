@@ -9,8 +9,11 @@ pub const status_bar = @import("status_bar.zig");
 pub const overlays = @import("overlays.zig");
 pub const keymap = @import("keymap.zig");
 pub const shelf_panel = @import("shelf_panel.zig");
+pub const tab_drag = @import("tab_drag.zig");
 
 test {
     _ = @import("shell_test.zig");
     _ = @import("os_test.zig");
+    _ = @import("drag_test.zig");
+    _ = @import("tab_drag.zig");
 }

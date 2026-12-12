@@ -37,10 +37,36 @@ pub const Job = struct {
         j.cancel_flag.store(true, .release);
     }
 
+    /// True once `cancel` was called or the app is shutting down.
     pub fn cancelled(j: *const Job) bool {
-        return j.cancel_flag.load(.acquire);
+        return j.cancel_flag.load(.acquire) or stopping.load(.acquire);
     }
 };
+
+/// Set by `deinit` while it waits for the workers: every job's
+/// `cancelled()` is true, and long waits (`waitStop`) return.
+var stopping: std.atomic.Value(bool) = .init(false);
+
+/// The longest a cancel-aware wait sleeps before it looks again.
+pub const poll_ms: u32 = 200;
+
+/// True while the jobs are being shut down.
+pub fn shuttingDown() bool {
+    return stopping.load(.acquire);
+}
+
+/// For a worker blocked in a long OS wait (watchers): true when it must
+/// stop now: `j` cancelled, the app shutting down, or `std.Io` asked its
+/// task to cancel (`Group.cancel`). Wait at most `poll_ms` between calls.
+pub fn shouldStop(j: *const Job) bool {
+    if (j.cancelled()) return true;
+    const the_io = io_global orelse return false;
+    the_io.checkCancel() catch {
+        the_io.recancel();
+        return true;
+    };
+    return false;
+}
 
 var io_global: ?std.Io = null;
 var group: std.Io.Group = .init;
@@ -49,6 +75,7 @@ var redraw_hook: ?*const fn () void = null;
 
 /// Once, on the main thread, at start. `redraw` draws every window again.
 pub fn init(the_io: std.Io, redraw_fn: ?*const fn () void) void {
+    stopping.store(false, .release);
     io_global = the_io;
     redraw_hook = redraw_fn;
     main_queue = if (builtin.is_test) false else blk: {
@@ -57,11 +84,16 @@ pub fn init(the_io: std.Io, redraw_fn: ?*const fn () void) void {
     };
 }
 
-/// Cancels what still runs and waits for it, as the app quits.
+/// Cancels what still runs and waits for it, as the app quits. Owners
+/// stop their long-lived workers first (watchers, scans); a worker they
+/// forgot still sees `cancelled()` / `shouldStop()` and returns within
+/// `poll_ms`. Jobs submitted afterwards run inline, `done` included.
 pub fn deinit() void {
     const the_io = io_global orelse return;
+    stopping.store(true, .release);
     group.cancel(the_io);
     io_global = null;
+    stopping.store(false, .release);
 }
 
 /// The app's `std.Io`, for code that needs one (files, processes, clocks).
@@ -69,10 +101,13 @@ pub fn io() std.Io {
     return io_global orelse @panic("jobs.init was not called");
 }
 
-/// Starts `j` on a worker. If no worker can start, it runs here.
+/// Starts `j` on a worker. If no worker can start, it runs here. After
+/// `deinit` (or before `init`) it runs here, and so does `done`: nobody
+/// drains the main thread queue any more.
 pub fn submit(j: *Job) void {
     const the_io = io_global orelse {
-        work(j);
+        j.run(j);
+        complete(j);
         return;
     };
     group.concurrent(the_io, work, .{j}) catch work(j);
@@ -129,4 +164,8 @@ test "a job runs and completes without a main thread queue" {
     var t: T = .{};
     submit(&t.job);
     try std.testing.expect(t.ran and t.finished);
+}
+
+test {
+    _ = @import("shutdown_test.zig");
 }

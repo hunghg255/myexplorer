@@ -2,7 +2,7 @@
  "@@locale": "en",
  "currentFolder": "Current folder",
  "contents": "Contents",
- "contentsValue": "{folders} folders, {files} files",
+ "contentsValue": "{folders, plural, one {# folder} other {# folders}}, {files, plural, one {# file} other {# files}}",
  "filesTotalSize": "Files total size",
  "preview3dPaused": "3D preview paused",
  "preview3dLoading": "Loading 3D preview…",

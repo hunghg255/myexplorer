@@ -8,6 +8,7 @@ const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
 const app = @import("../../app/app.zig");
+const command_bar = @import("../shell/command_bar.zig");
 const glue = @import("../../glue/glue.zig");
 const dt = @import("../../core/disktree/disktree.zig");
 const theme = @import("../theme.zig");
@@ -99,6 +100,7 @@ fn controls(w: *Win, c: *ui.Context, s: *Session) void {
         s.apparent_size = apparent;
         s.rescan(w.ex);
     }
+    workers(w, c);
     o = sm;
     o.label = L.diskTree.text(.rescanTooltip);
     if (common.iconButton(c, "refresh-cw", o).clicked) s.rescan(w.ex);
@@ -111,6 +113,28 @@ fn controls(w: *Win, c: *ui.Context, s: *Session) void {
 }
 
 /// The focused folder's ancestors up to the scanned root.
+/// The scan workers preset ("Balanced · 4w"): a menu of the presets with
+/// their worker counts on this machine; the next scan uses it.
+fn workers(w: *Win, c: *ui.Context) void {
+    const P = app.prefs;
+    const D = L.diskTree;
+    const prefs = &w.ex.prefs;
+    const cpus = glue.disktree_state.cpuCount();
+    const names = [_][]const u8{ D.text(.workerMiser), D.text(.workerBalanced), D.text(.workerAggressive), D.text(.workerMax) };
+    const cur = prefs.disk_tree_worker_preset;
+    const label = D.t(c, .workerShort, .{ .preset = names[@backingInt(cur)], .count = c.print("{d}", .{P.diskTreeWorkers(cur, cpus)}) });
+    const b = command_bar.button(c, "zap", .{ .label = label, .chevron = true, .tip = D.text(.workersA11y), .key = "disktree-workers" });
+    const m = ui.buttonMenu(c, &w.view.disktree.worker_menu, b) orelse return;
+    defer m.end();
+    _ = m.item(c.print("{s} · {s}", .{ D.text(.scanWorkers), D.t(c, .cpusBadge, .{ .count = c.print("{d}", .{cpus}) }) }), .{ .disabled = true });
+    m.separator();
+    for (std.enums.values(P.WorkerPreset), names) |v, n| {
+        const k = P.diskTreeWorkers(v, cpus);
+        const count = if (k == 1) D.text(.workerCountOne) else D.t(c, .workerCountMany, .{ .count = c.print("{d}", .{k}) });
+        if (m.item(n, .{ .checked = cur == v, .shortcut = count })) prefs.set(.disk_tree_worker_preset, v);
+    }
+}
+
 fn crumbs(c: *ui.Context, s: *Session) void {
     const th = c.theme;
     _ = c.open(.{ .direction = .row, .gap = 2, .align_items = .center }, "disktree-crumbs");
@@ -146,7 +170,7 @@ fn summary(c: *ui.Context, v: dt.NodeView) void {
     var b: [32]u8 = undefined;
     _ = c.open(.{ .direction = .row, .width = .fill, .padding = .xy(14, 6), .gap = 8, .align_items = .center }, "disktree-summary");
     ui.text(c, v.name, .{ .size = theme.fontSize(c, 14), .weight = .semibold });
-    ui.text(c, L.diskTree.t(c, .summary, .{ .size = app.format.bytes(&b, v.total_bytes), .files = c.print("{d}", .{v.file_count}), .dirs = c.print("{d}", .{v.dir_count}) }), .{ .size = theme.fontSize(c, 12), .color = th.muted });
+    ui.text(c, L.diskTree.t(c, .summary, .{ .size = app.format.bytes(&b, v.total_bytes), .files = v.file_count, .dirs = v.dir_count }), .{ .size = theme.fontSize(c, 12), .color = th.muted });
     c.end();
 }
 
@@ -156,7 +180,7 @@ fn progress(c: *ui.Context, w: *Win, s: *Session) void {
     _ = c.open(.{ .width = .fill, .height = .fill, .align_items = .center, .justify = .center, .gap = 10 }, "disktree-progress");
     ui.spinner(c, .{ .size = 28 });
     ui.text(c, L.diskTree.t(c, .scanning, .{ .path = s.root }), .{ .size = theme.fontSize(c, 14), .weight = .semibold, .wrap = true });
-    ui.text(c, L.diskTree.t(c, .scanProgress, .{ .files = c.print("{d}", .{s.files}), .dirs = c.print("{d}", .{s.dirs}), .size = app.format.bytes(&b, s.bytes) }), .{ .size = theme.fontSize(c, 12), .color = th.muted });
+    ui.text(c, L.diskTree.t(c, .scanProgress, .{ .files = s.files, .dirs = s.dirs, .size = app.format.bytes(&b, s.bytes) }), .{ .size = theme.fontSize(c, 12), .color = th.muted });
     _ = c.open(.{}, "disktree-cancel-btn");
     if (ui.button(c, L.diskTree.text(.cancelScan), .{ .size = 13 }).clicked) s.cancel(w.ex);
     c.end();
@@ -169,7 +193,7 @@ fn failed(c: *ui.Context, w: *Win, s: *Session) void {
     _ = c.open(.{ .width = .fill, .height = .fill, .align_items = .center, .justify = .center, .gap = 8 }, "disktree-failed");
     icons.icon(c, if (cancelled) "x" else "alert-circle", .{ .size = 36, .tone = if (cancelled) .muted else .destructive });
     ui.text(c, if (cancelled) L.diskTree.text(.scanCancelled) else L.diskTree.text(.scanFailed), .{ .size = theme.fontSize(c, 15), .weight = .semibold });
-    if (!cancelled) if (s.error_message) |m| ui.text(c, m, .{ .size = theme.fontSize(c, 12), .color = c.theme.muted, .wrap = true });
+    if (!cancelled) if (s.error_message) |m| ui.text(c, glue.native_errors.shown(m), .{ .size = theme.fontSize(c, 12), .color = c.theme.muted, .wrap = true });
     _ = c.open(.{}, "disktree-retry-btn");
     if (ui.button(c, L.diskTree.text(.retryScan), .{ .size = 13, .variant = .primary, .icon = "refresh-cw" }).clicked) s.rescan(w.ex);
     c.end();
@@ -179,8 +203,8 @@ fn failed(c: *ui.Context, w: *Win, s: *Session) void {
 pub fn stateBox(c: *ui.Context, icon: []const u8, title: []const u8, desc: []const u8) void {
     _ = c.open(.{ .width = .fill, .height = .fill, .align_items = .center, .justify = .center, .gap = 6, .padding = .all(16) }, "disktree-state");
     icons.icon(c, icon, .{ .size = 32, .tone = .muted });
-    ui.text(c, title, .{ .size = theme.fontSize(c, 14), .weight = .semibold, .wrap = true });
-    if (desc.len > 0) ui.text(c, desc, .{ .size = theme.fontSize(c, 12), .color = c.theme.muted, .wrap = true });
+    common.centeredText(c, title, .{ .size = theme.fontSize(c, 14), .weight = .semibold }, 420);
+    if (desc.len > 0) common.centeredText(c, desc, .{ .size = theme.fontSize(c, 12), .color = c.theme.muted }, 420);
     c.end();
 }
 
@@ -239,7 +263,7 @@ pub fn buildTree(c: *ui.Context, a: std.mem.Allocator, flat: []const dt.TreemapI
         all[i] = .{
             .label = it.name,
             .value = @floatFromInt(@max(it.value, 1)),
-            .detail = if (metric == .files) L.diskTree.t(c, .filesCount, .{ .count = c.print("{d}", .{it.file_count}) }) else try a.dupe(u8, app.format.bytes(&b, it.total_bytes)),
+            .detail = if (metric == .files) L.diskTree.t(c, .filesCount, .{ .count = it.file_count }) else try a.dupe(u8, app.format.bytes(&b, it.total_bytes)),
             .children = all[r[0]..r[1]],
             .other = it.is_other,
             .color = if (it.is_dir or it.is_other) null else categoryColor(c, it.category),

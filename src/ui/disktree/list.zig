@@ -46,7 +46,7 @@ pub fn view(w: *Win, c: *ui.Context, s: *Session, v: dt.NodeView) void {
             if (v.children.len == 0) return root.stateBox(c, "folder-open", L.diskTree.text(.emptyFolder), "");
             for (v.children, 0..) |ch, i| {
                 const share: f32 = @floatCast(ch.share_of_parent);
-                const value = if (s.metric == .files) L.diskTree.t(c, .filesCount, .{ .count = c.print("{d}", .{ch.file_count}) }) else bytesText(c, ch.size);
+                const value = if (s.metric == .files) L.diskTree.t(c, .filesCount, .{ .count = ch.file_count }) else bytesText(c, ch.size);
                 row(w, c, s, i, .{ .path = ch.path, .name = ch.name, .is_dir = ch.is_dir, .category = ch.category, .share = share, .value = value });
             }
         },
@@ -63,7 +63,7 @@ pub fn view(w: *Win, c: *ui.Context, s: *Session, v: dt.NodeView) void {
             const top: f64 = @floatFromInt(@max(v.crowded_folders[0].total_files, 1));
             for (v.crowded_folders, 0..) |f, i| {
                 const share: f32 = @floatCast(@as(f64, @floatFromInt(f.total_files)) / top);
-                row(w, c, s, i, .{ .path = f.path, .name = f.name, .is_dir = true, .category = .folder, .share = share, .value = L.diskTree.t(c, .filesCount, .{ .count = c.print("{d}", .{f.total_files}) }), .sub = f.parent_path });
+                row(w, c, s, i, .{ .path = f.path, .name = f.name, .is_dir = true, .category = .folder, .share = share, .value = L.diskTree.t(c, .filesCount, .{ .count = f.total_files }), .sub = f.parent_path });
             }
         },
     }

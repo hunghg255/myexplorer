@@ -203,12 +203,13 @@ pub fn trimMemory() void {
 
 test {
     const modules = .{
-        @import("types.zig"),    tasks,                       drives_mod,                cloud,
-        wsl,                     @import("trash_parse.zig"),  trash_list,                @import("recycle_win.zig"),
-        trash_job,               icons,                       integration,               open,
-        sort,                    os_info,                     fonts,                     logging,
-        quick_access,            clipboard,                   drag,                      selection,
-        @import("packaged.zig"), @import("packaged_win.zig"), @import("menu_model.zig"), menu,
+        @import("types.zig"),     tasks,                       drives_mod,                cloud,
+        wsl,                      @import("trash_parse.zig"),  trash_list,                @import("recycle_win.zig"),
+        trash_job,                icons,                       integration,               open,
+        sort,                     os_info,                     fonts,                     logging,
+        quick_access,             clipboard,                   drag,                      selection,
+        @import("packaged.zig"),  @import("packaged_win.zig"), @import("menu_model.zig"), menu,
+        @import("trash_xdg.zig"),
     };
     inline for (modules) |m| std.testing.refAllDecls(m);
     std.testing.refAllDecls(@This());

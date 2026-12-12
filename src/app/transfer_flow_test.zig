@@ -36,9 +36,9 @@ test "asks per conflict; apply to all; cancel" {
         try t.expectEqual(@as(usize, 2), p.total_conflicts);
         const s1 = try p.next();
         try t.expectEqualStrings("C:\\dst\\a.txt", s1.ask.existing.path);
-        try t.expectEqual(@as(usize, 1), s1.ask.conflict_index);
+        try t.expectEqual(@as(usize, 0), s1.ask.conflict_index);
         const s2 = try p.answer(.{ .choice = .skip, .apply_all = false });
-        try t.expectEqual(@as(usize, 2), s2.ask.conflict_index);
+        try t.expectEqual(@as(usize, 1), s2.ask.conflict_index);
         const s3 = try p.answer(.{ .choice = .overwrite, .apply_all = false });
         try t.expectEqual(@as(usize, 3), s3.ready.len);
         try t.expectEqual(.skip, s3.ready[0].policy);

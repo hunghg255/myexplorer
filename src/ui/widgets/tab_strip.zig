@@ -52,6 +52,9 @@ pub const Options = struct {
     new_tab_shortcut: []const u8 = "Ctrl+T",
     close_label: []const u8 = "Close tab",
     unpin_label: []const u8 = "Unpin tab",
+    /// The tab a drag would split into (the app decides): it shows as a
+    /// drop target, and releasing there moves nothing.
+    split_target: ?usize = null,
 };
 
 /// A drag in progress, kept by the app in `State`.
@@ -81,6 +84,9 @@ pub const DragReport = struct {
     outside: bool,
     /// The tab under the pointer, other than the dragged one.
     over: ?usize,
+    /// The pointer's x inside `over`, and that tab's width (edge margins).
+    over_x: f32 = 0,
+    over_w: f32 = 0,
     /// The button went up in this event: the drag ends.
     released: bool,
 };
@@ -226,11 +232,10 @@ fn tab(c: *ui.Context, s: *State, r: *Result, t: Tab, i: usize, is_active: bool,
         n.style.offset.x = c.input.mouse.x - d.start.x;
     }
 
-    if (it.pressed and c.input.pressed) {
-        s.drag = .{ .index = i, .key = t.key, .start = c.input.mouse };
-        if (!is_active) r.selected = i;
-    }
-    if (it.clicked and !is_active and r.selected == null) r.selected = i; // by the keyboard
+    if (it.pressed and c.input.pressed) s.drag = .{ .index = i, .key = t.key, .start = c.input.mouse };
+    // Chosen on release, not press: a dragged tab leaves the active one
+    // shown, so it can drop onto the workspace beside it.
+    if (it.clicked and !is_active and r.selected == null and !dragging) r.selected = i;
     if (common.middleClicked(c, it) and t.closable and !t.pinned) r.closed = i;
     if (common.rightClicked(c, it)) {
         r.menu = i;
@@ -281,14 +286,21 @@ fn dragFeedback(c: *ui.Context, s: *State, r: *Result, tabs: []const Tab, l: Lay
     const px = mouse.x - rr.x + offset;
     const to = insertIndex(tabs, from, px, l, opts);
     var over: ?usize = null;
+    var over_x: f32 = 0;
+    var over_w: f32 = 0;
     for (tabs, 0..) |t, i| {
         const x = xOf(tabs, i, l, opts);
-        if (i != from and px >= x and px < x + widthOf(t, l, opts)) over = i;
+        if (i != from and px >= x and px < x + widthOf(t, l, opts)) {
+            over = i;
+            over_x = px - x;
+            over_w = widthOf(t, l, opts);
+        }
     }
     const released = !c.input.down;
-    r.drag = .{ .index = from, .pos = mouse, .outside = outside, .over = over, .released = released };
+    r.drag = .{ .index = from, .pos = mouse, .outside = outside, .over = over, .over_x = over_x, .over_w = over_w, .released = released };
     c.wants_moves = true;
-    if (!outside and to != from) {
+    const splitting = opts.split_target != null and opts.split_target == over;
+    if (!outside and to != from and !splitting) {
         // The bar at the edge the tab lands by.
         const others_before = to;
         var k: usize = 0;

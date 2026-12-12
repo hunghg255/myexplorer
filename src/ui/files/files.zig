@@ -24,6 +24,10 @@ pub const select = @import("select.zig");
 pub const menus = @import("menus.zig");
 pub const entry = @import("entry.zig");
 
+test {
+    _ = @import("menus_test.zig");
+}
+
 pub fn view(w: *Win, c: *ui.Context) void {
     const ts = &w.tabs;
     const tab = ts.activeTab();
@@ -67,7 +71,7 @@ fn content(w: *Win, c: *ui.Context, id: PaneId) void {
             const wrong = std.mem.eql(u8, pv.error_message.?, "InvalidPassword");
             return state(w, c, id, "lock", if (wrong) L.dialogs.text(.wrongPasswordTitle) else L.dialogs.text(.encryptedArchiveTitle), L.dialogs.text(.encryptedArchiveDesc), .unlock);
         }
-        return state(w, c, id, "alert-circle", L.fileList.text(.couldNotOpenFolder), pv.error_message orelse "", .retry);
+        return state(w, c, id, "alert-circle", L.fileList.text(.couldNotOpenFolder), glue.native_errors.shown(pv.error_message orelse ""), .retry);
     }
     if (pv.listing == null and pv.loading()) {
         // Slow loads show after a moment.
@@ -126,7 +130,7 @@ fn state(w: *Win, c: *ui.Context, id: PaneId, icon: []const u8, title: []const u
     const it = c.interact(box, .{});
     icons.icon(c, icon, .{ .size = 40, .tone = .muted });
     ui.text(c, title, .{ .size = theme.fontSize(c, 15), .weight = .semibold });
-    if (desc.len > 0) ui.text(c, desc, .{ .size = theme.fontSize(c, 13), .color = th.muted, .wrap = true });
+    if (desc.len > 0) common.centeredText(c, desc, .{ .size = theme.fontSize(c, 13), .color = th.muted }, @max(120, @min(420, (if (c.rects.get(it.id)) |r| r.w else c.size.w) - 48)));
     const ts = &w.tabs;
     switch (action) {
         .none => {},
@@ -212,7 +216,11 @@ fn header(w: *Win, c: *ui.Context, id: PaneId, active: bool) void {
         if (common.iconButton(c, "x", o).clicked) ts.toggleDualPane() catch {};
     }
     c.end();
-    if (it.pressed and c.input.pressed and !active) ts.setActivePane(id);
+    if (it.pressed and c.input.pressed) {
+        if (!active) ts.setActivePane(id);
+        // Dragged: onto the tab bar detaches, onto the other half swaps.
+        @import("../shell/tab_drag.zig").pressHeader(w, c, id);
+    }
 }
 
 /// The last two segments of a path ("…\parent\folder").

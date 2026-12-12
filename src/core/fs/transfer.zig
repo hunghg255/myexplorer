@@ -25,6 +25,10 @@ pub const Options = struct {
     start_paused: bool = false,
     /// Tests only: a sleep after each chunk.
     throttle_ns: u64 = 0,
+    /// Tests only: moves copy then delete, as across drives.
+    force_copy: bool = false,
+    /// Tests only: replaces the removal of a moved source.
+    remove_hook: ?*const fn (io: Io, path: []const u8) anyerror!void = null,
 };
 
 const Job = struct {
@@ -73,9 +77,24 @@ const Job = struct {
         j.lock.unlock(j.io);
     }
 
+    /// A user's cancel (or the app shutting its jobs down) is `.cancelled`;
+    /// every other error, also one before any byte moved, is `.failed`
+    /// with a message.
+    fn isCancel(j: *Job, err: anyerror) bool {
+        return switch (err) {
+            error.Cancelled => true,
+            // std.Io's own cancelation: only ours when someone asked for it.
+            error.Canceled => j.ctl.cancel.load(.acquire) or jobs.shuttingDown(),
+            else => false,
+        };
+    }
+
     fn fail(j: *Job, source: []const u8, err: anyerror) void {
-        if (err == error.Cancelled) return j.setState(.cancelled);
-        const msg = j.gpa.print("“{s}”: {s}", .{ source, message(err) }) catch null;
+        if (j.isCancel(err)) return j.setState(.cancelled);
+        const msg = if (err == error.SourceNotRemoved and j.ctl.remove_error != null)
+            j.gpa.print("“{s}”: {s} {s}", .{ source, message(err), message(j.ctl.remove_error.?) }) catch null
+        else
+            j.gpa.print("“{s}”: {s}", .{ source, message(err) }) catch null;
         j.lock.lockUncancelable(j.io);
         defer j.lock.unlock(j.io);
         j.error_message = msg;
@@ -98,15 +117,17 @@ const Job = struct {
         // Pass 1: bytes of every item that will not be skipped.
         const sizes = try j.arena.allocator().alloc(u64, j.items.len);
         var grand_total: u64 = 0;
+        // Errors here (out of memory) fail the job; an unreadable source
+        // measures 0 and fails in pass 2 with its own message.
         for (j.items, sizes) |item, *size| {
-            j.ctl.checkpoint() catch return j.setState(.cancelled);
+            try j.ctl.checkpoint();
             size.* = 0;
             if (item.policy == .skip) {
                 const exact = try paths.join(gpa, j.dest_dir, paths.baseName(item.source));
                 defer gpa.free(exact);
                 if (paths.exists(io, exact)) continue;
             }
-            size.* = copy.measure(io, item.source, &j.ctl) catch return j.setState(.cancelled);
+            size.* = try copy.measure(io, item.source, &j.ctl);
             grand_total +|= size.*;
         }
         j.total_bytes.store(grand_total, .release);
@@ -167,7 +188,13 @@ pub const Transfers = struct {
             .items = &.{},
             .dest_dir = "",
             .kind = kind,
-            .ctl = .{ .io = io, .paused = options.start_paused, .throttle_ns = options.throttle_ns },
+            .ctl = .{
+                .io = io,
+                .paused = options.start_paused,
+                .throttle_ns = options.throttle_ns,
+                .force_copy = options.force_copy,
+                .remove_hook = options.remove_hook,
+            },
             .state = if (options.start_paused) .paused else .running,
             .current_name = "",
         };
@@ -205,6 +232,7 @@ pub const Transfers = struct {
             .current_name = try arena.dupe(u8, j.current_name),
             .bytes_per_sec = j.bytes_per_sec,
             .skipped_count = j.skipped_count,
+            .skipped_links = j.ctl.skipped_links.load(.monotonic),
             .error_message = if (j.error_message) |m| try arena.dupe(u8, m) else null,
             .completed = completed,
             .overwritten_destinations = overwritten,
@@ -277,3 +305,23 @@ pub const Transfers = struct {
         }
     }
 };
+
+test "only a requested cancel counts as cancelled" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var j: Job = .{ .gpa = gpa, .io = io, .arena = .init(gpa), .items = &.{}, .dest_dir = "", .kind = .copy, .ctl = .{ .io = io }, .state = .running, .current_name = "" };
+    defer j.arena.deinit();
+    try std.testing.expect(j.isCancel(error.Cancelled));
+    try std.testing.expect(!j.isCancel(error.Canceled));
+    try std.testing.expect(!j.isCancel(error.AccessDenied));
+    j.fail("/x", error.AccessDenied);
+    try std.testing.expectEqual(types.JobState.failed, j.state);
+    try std.testing.expectEqualStrings("“/x”: Access is denied.", j.error_message.?);
+    gpa.free(j.error_message.?);
+    j.error_message = null;
+    j.ctl.requestCancel();
+    try std.testing.expect(j.isCancel(error.Canceled));
+    j.fail("/x", error.Canceled);
+    try std.testing.expectEqual(types.JobState.cancelled, j.state);
+    try std.testing.expect(j.error_message == null);
+}

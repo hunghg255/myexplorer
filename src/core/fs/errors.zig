@@ -24,6 +24,9 @@ pub const Error = error{
     DestinationParentMissing,
     RootRename,
     InvalidSource,
+    /// A move across drives copied everything but could not delete all of
+    /// the source: the destination is complete, the rest stays at the source.
+    SourceNotRemoved,
     Cancelled,
     Unsupported,
 };
@@ -46,6 +49,7 @@ pub fn message(err: anyerror) []const u8 {
         error.DestinationParentMissing => "The destination folder does not exist.",
         error.RootRename => "Cannot rename a root directory.",
         error.InvalidSource => "Invalid source path.",
+        error.SourceNotRemoved => "Copied, but could not finish removing the source.",
         error.Cancelled, error.Canceled => "Cancelled.",
         error.Unsupported => "Not supported on this system.",
         error.FileNotFound => "The system cannot find the file specified.",

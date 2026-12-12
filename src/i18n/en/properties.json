@@ -7,7 +7,7 @@
  "hidden": "Hidden",
  "sizeBytes": "{formatted} ({bytes} bytes)",
  "contains": "Contains",
- "containsValue": "{files} files, {folders} folders",
+ "containsValue": "{files, plural, one {# file} other {# files}}, {folders, plural, one {# folder} other {# folders}}",
  "created": "Created",
  "modified": "Modified",
  "calculatingStats": "Calculating size and stats…",

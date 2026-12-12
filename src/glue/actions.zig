@@ -9,6 +9,8 @@ const fs = @import("../core/fs/fs.zig");
 const L = @import("../i18n/i18n.zig").L;
 const window = @import("window.zig");
 const archive_ops = @import("archive_ops.zig");
+const native_errors = @import("native_errors.zig");
+const hist_text = @import("hist_text.zig");
 const Win = window.Win;
 const Allocator = std.mem.Allocator;
 const PaneId = app.pane.PaneId;
@@ -34,7 +36,9 @@ pub fn openEntry(w: *Win, e: FileEntry, pane: ?PaneId) void {
     } else if (app.archive_path.isBrowsable(e.path) and !app.archive_path.is3mf(e.path)) {
         archive_ops.browse(w, e.path, false, pane);
     } else if (!openFile(w, e.path)) {
-        toastErr(w, error.OpenFailed, e.name);
+        const msg = native_errors.openFailed(w.ex.gpa, e.name) catch return;
+        defer w.ex.gpa.free(msg);
+        toastText(w, msg, .@"error");
     }
     w.ex.redraw();
 }
@@ -307,6 +311,10 @@ pub fn undoRedo(w: *Win, dir: app.history.Direction) void {
     var nb: [24]u8 = undefined;
     var nb2: [24]u8 = undefined;
     const ex = w.ex;
+    // The label in the shown language, taken before the record moves.
+    const pending = if (dir == .undo) ex.history.undoLabel() else ex.history.redoLabel();
+    const shown_label: ?[]u8 = if (pending) |l| hist_text.alloc(ex.gpa, l) catch null else null;
+    defer if (shown_label) |l| ex.gpa.free(l);
     var out = (ex.history.replayBlocking(ex.backend, dir, ex.now()) catch |e| return toastErr(w, e, "")) orelse return;
     defer out.deinit(ex.gpa);
     if (out.moves(ex.gpa)) |mv| {
@@ -321,13 +329,13 @@ pub fn undoRedo(w: *Win, dir: app.history.Direction) void {
     const gpa = ex.gpa;
     const msg = if (out.failure) |f|
         (if (dir == .undo)
-            L.actions.alloc(gpa, .undoFailed, .{ .action = out.label(), .done = num(&nb, out.completed.len), .total = num(&nb2, out.total), .@"error" = f })
+            L.actions.alloc(gpa, .undoFailed, .{ .action = shown_label orelse out.label(), .done = num(&nb, out.completed.len), .total = num(&nb2, out.total), .@"error" = native_errors.shown(f) })
         else
-            L.actions.alloc(gpa, .redoFailed, .{ .action = out.label(), .done = num(&nb, out.completed.len), .total = num(&nb2, out.total), .@"error" = f }))
+            L.actions.alloc(gpa, .redoFailed, .{ .action = shown_label orelse out.label(), .done = num(&nb, out.completed.len), .total = num(&nb2, out.total), .@"error" = native_errors.shown(f) }))
     else if (dir == .undo)
-        L.actions.alloc(gpa, .undid, .{ .action = out.label() })
+        L.actions.alloc(gpa, .undid, .{ .action = shown_label orelse out.label() })
     else
-        L.actions.alloc(gpa, .redid, .{ .action = out.label() });
+        L.actions.alloc(gpa, .redid, .{ .action = shown_label orelse out.label() });
     if (msg) |m| {
         defer gpa.free(m);
         toastText(w, m, if (out.failure != null) .@"error" else .success);

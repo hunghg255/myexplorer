@@ -9,8 +9,7 @@ const builtin = @import("builtin");
 const types = @import("types.zig");
 const tasks = @import("tasks.zig");
 const recycle_win = @import("recycle_win.zig");
-const trash_list = @import("trash_list.zig");
-const fs = @import("../fs/fs.zig");
+const xdg = @import("trash_xdg.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -112,21 +111,14 @@ fn run(j: *Job, io: Io) void {
         }
         return;
     }
-    const dir = trash_list.posixTrashDir(a, io) catch return j.finish(.@"error", "Out of memory.");
-    Io.Dir.cwd().createDirPath(io, dir) catch |err| {
-        const m = a.print("Could not access Trash directory: {s}", .{@errorName(err)}) catch "Could not access Trash directory.";
-        return j.finish(.@"error", m);
-    };
+    const root = xdg.homeTrash(a, io) catch return j.finish(.@"error", "Out of memory.");
     for (existing.items) |p| {
         if (j.progress.cancel.load(.monotonic)) return j.finish(.cancelled, null);
         const name = std.fs.path.basename(p);
         if (name.len == 0) continue;
         j.setName(name);
-        const dst = fs.joinPath(a, dir, name) catch return j.finish(.@"error", "Out of memory.");
-        Io.Dir.rename(.cwd(), p, .cwd(), dst, io) catch |err| {
-            const m = a.print("Could not move “{s}” to Trash: {s}", .{ p, @errorName(err) }) catch "Could not move to Trash.";
-            return j.finish(.@"error", m);
-        };
+        const failed = xdg.trashPath(a, io, root, p, nowSeconds(io)) catch return j.finish(.@"error", "Out of memory.");
+        if (failed) |m| return j.finish(.@"error", m);
         _ = j.progress.processed_items.fetchAdd(1, .monotonic);
     }
     j.finish(.done, null);
@@ -201,16 +193,18 @@ pub fn trashEntries(a: Allocator, io: Io, paths: []const []const u8) !types.Resu
             .err => |m| .{ .err = m },
         };
     }
-    const dir = try trash_list.posixTrashDir(a, io);
-    Io.Dir.cwd().createDirPath(io, dir) catch |err|
-        return .{ .err = try a.print("Could not access Trash directory: {s}", .{@errorName(err)}) };
-    for (existing.items) |p| {
-        const name = std.fs.path.basename(p);
-        if (name.len == 0) return .{ .err = try a.print("Invalid path: {s}", .{p}) };
-        Io.Dir.rename(.cwd(), p, .cwd(), try fs.joinPath(a, dir, name), io) catch |err|
-            return .{ .err = try a.print("Could not move “{s}” to Trash: {s}", .{ p, @errorName(err) }) };
-    }
-    return .{ .ok = count };
+    return trashEntriesIn(a, io, try xdg.homeTrash(a, io), existing.items);
+}
+
+/// Moves existing `paths` into the freedesktop trash at `root` (off
+/// Windows; tests pass a temp root); returns how many there were.
+pub fn trashEntriesIn(a: Allocator, io: Io, root: []const u8, paths: []const []const u8) !types.Result(u32) {
+    for (paths) |p| if (try xdg.trashPath(a, io, root, p, nowSeconds(io))) |m| return .{ .err = m };
+    return .{ .ok = @intCast(paths.len) };
+}
+
+fn nowSeconds(io: Io) i64 {
+    return @intCast(@divFloor(Io.Timestamp.now(io, .real).nanoseconds, std.time.ns_per_s));
 }
 
 test "a job over missing paths finishes and releases" {

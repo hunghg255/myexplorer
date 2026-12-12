@@ -85,6 +85,8 @@ pub fn view(w: *Win, c: *ui.Context) void {
     if (sr.committed or sr.reset) ex.prefs.setSidebarWidth(ex.prefs.sidebar_width);
     c.end();
     files.drag.finish(w, c);
+    shell.tab_drag.followPane(w, c);
+    shell.tab_drag.overlay(w, c);
     shell.overlays.view(w, c);
     if (w.ex.services) |s| {
         launcher_ui.modal(&s.search, w, c);
@@ -98,6 +100,7 @@ fn main(w: *Win, c: *ui.Context) void {
     const path = w.tabs.currentPath();
     _ = c.open(.{ .width = .fill, .height = .fill }, "main");
     defer c.end();
+    w.view.dock_height = 0;
     if (!app.paths.isVirtualView(path)) {
         shell.command_bar.view(w, c);
     }
@@ -108,26 +111,36 @@ fn main(w: *Win, c: *ui.Context) void {
     const ex = w.ex;
     if (app.paths.isTrashView(path)) {
         trash_view.view(w, c);
-        shell.overlays.banner(w, c);
-        shell.status_bar.view(w, c);
+        dock(w, c, false);
         return;
     }
     if (app.paths.isDiskTreeView(path)) {
         disktree.view(w, c);
-        shell.shelf_panel.view(w, c);
-        shell.overlays.banner(w, c);
-        shell.status_bar.view(w, c);
+        dock(w, c, true);
         return;
     }
     var inner = split.split(c, &ex.prefs.details_width, .{ .side = .end, .min = 220, .max = 420, .other_min = 320, .default = 268, .collapsed = !ex.prefs.details_open, .key = "details-split" });
+    const ws_id = c.peekId("workspace");
+    w.view.tab_drag.workspace = c.rects.get(ws_id);
+    _ = c.open(.{ .width = .fill, .height = .fill }, "workspace");
     files.view(w, c);
+    c.end();
     inner.second();
     if (inner.visible) files.details_pane.view(w, c);
     const ir = inner.end();
     if (ir.committed or ir.reset) ex.prefs.setDetailsWidth(ex.prefs.details_width);
-    shell.shelf_panel.view(w, c);
+    dock(w, c, true);
+}
+
+/// The shelf, banners and status bar, measured so toasts stay above them.
+fn dock(w: *Win, c: *ui.Context, shelf: bool) void {
+    const id = c.peekId("bottom-dock");
+    w.view.dock_height = if (c.rects.get(id)) |r| r.h else theme.metrics(c).status_bar;
+    _ = c.open(.{ .width = .fill }, "bottom-dock");
+    if (shelf) shell.shelf_panel.view(w, c);
     shell.overlays.banner(w, c);
     shell.status_bar.view(w, c);
+    c.end();
 }
 
 test {

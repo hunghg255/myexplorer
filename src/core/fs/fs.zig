@@ -97,5 +97,6 @@ test {
     _ = @import("tests_paths.zig");
     _ = @import("tests_ops.zig");
     _ = @import("tests_jobs.zig");
+    _ = @import("tests_copy.zig");
     _ = @import("tests_misc.zig");
 }
