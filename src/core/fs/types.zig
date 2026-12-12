@@ -97,6 +97,19 @@ pub const ArchiveProgress = struct {
     error_message: ?[]const u8,
 };
 
+/// An archive entry whose extraction target already exists (`inspectExtractConflicts`).
+pub const ExtractConflictItem = struct {
+    /// Normalized `/`-separated path inside the archive.
+    relative_path: []const u8,
+    /// The incoming entry (`archive://<archive>|<relative_path>`).
+    source: FileEntry,
+    /// What is on disk now.
+    existing: FileEntry,
+};
+
+/// The policy for one conflicting archive entry.
+pub const ExtractConflictRule = struct { relative_path: []const u8, policy: ConflictPolicy };
+
 pub const FolderSize = struct { path: []const u8, bytes: u64, file_count: u64 };
 
 /// A snapshot of a folder-size job; `newly_completed` holds the folders

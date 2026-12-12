@@ -5,6 +5,8 @@ test {
     _ = @import("core/fs/types.zig");
     _ = @import("core/fs/fs.zig");
     _ = @import("core/disktree/disktree.zig");
+    _ = @import("core/git/git.zig");
     _ = @import("ui/widgets/widgets.zig");
     _ = @import("app/app.zig");
+    _ = @import("core/archive/archive.zig");
 }
