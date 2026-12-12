@@ -11,4 +11,5 @@ test {
     _ = @import("core/archive/archive.zig");
     _ = @import("glue/glue.zig");
     _ = @import("ui/root.zig");
+    _ = @import("core/shell/shell.zig");
 }
