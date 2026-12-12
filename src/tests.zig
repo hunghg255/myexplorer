@@ -3,4 +3,8 @@ test {
     _ = @import("core/jobs.zig");
     _ = @import("i18n/i18n.zig");
     _ = @import("core/fs/types.zig");
+    _ = @import("core/fs/fs.zig");
+    _ = @import("core/disktree/disktree.zig");
+    _ = @import("ui/widgets/widgets.zig");
+    _ = @import("app/app.zig");
 }
