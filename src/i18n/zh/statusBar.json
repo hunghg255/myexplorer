@@ -1,0 +1,15 @@
+{
+ "@@locale": "zh",
+ "countSingle": "1 个项目",
+ "countMany": "{count} 个项目",
+ "filteredCount": "已显示 {shown} / {total} 个项目",
+ "selectedCount": "已选中 {count} 项",
+ "cutCount": "已剪切 {count} 项",
+ "copiedCount": "已复制 {count} 项",
+ "dismissNotice": "关闭提示",
+ "detailsView": "详细信息视图",
+ "gridView": "图标网格视图",
+ "columnsView": "分栏视图",
+ "dualPane": "双栏视图",
+ "toggleDetailsPane": "切换详细信息窗格"
+}

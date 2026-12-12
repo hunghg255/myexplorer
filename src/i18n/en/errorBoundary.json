@@ -1,0 +1,10 @@
+{
+ "@@locale": "en",
+ "title": "Something went wrong in this view",
+ "desc": "An unexpected error occurred and was saved to the local log file. You can retry or return to Home.",
+ "retry": "Try again",
+ "goHome": "Go to Home",
+ "copyDetails": "Copy error details",
+ "copied": "Copied",
+ "openLogs": "Open logs"
+}

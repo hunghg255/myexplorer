@@ -1,0 +1,9 @@
+{
+ "@@locale": "zh",
+ "openItem": "打开 {label}",
+ "openFavorite": "打开收藏夹 {label}",
+ "freeOf": "{free} 可用，共 {total}",
+ "recentLocations": "最近访问的位置",
+ "noRecentFolders": "暂无最近访问的文件夹。",
+ "openRecentFolder": "打开最近文件夹 {label}"
+}

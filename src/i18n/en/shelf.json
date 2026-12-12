@@ -1,0 +1,19 @@
+{
+ "@@locale": "en",
+ "title": "Shelf",
+ "addToShelf": "Add to Shelf",
+ "alreadyInShelf": "Selected items are already in the Shelf",
+ "addedOne": "Added “{name}” to Shelf",
+ "addedMany": "Added {count} items to Shelf",
+ "openFolderToTransfer": "Open a folder before transferring items from the Shelf.",
+ "moveHere": "Move here",
+ "copyHere": "Copy here",
+ "clear": "Clear",
+ "hide": "Hide Shelf",
+ "dropHere": "Drop here to add to Shelf",
+ "dropToStage": "Drop to add to Shelf",
+ "emptyHint": "Drop files here or use “Add to Shelf” to collect items across folders.",
+ "removeItem": "Remove {name} from Shelf",
+ "remove": "Remove from Shelf",
+ "toggleTooltip": "Toggle File Shelf"
+}

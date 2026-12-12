@@ -1,0 +1,12 @@
+{
+ "@@locale": "zh",
+ "moreOptions": "更多选项",
+ "loadingExtensions": "正在加载 Windows 扩展菜单…",
+ "loadError": "无法加载系统扩展菜单",
+ "noExtensions": "无其他系统扩展项",
+ "showNativeMenu": "显示原生 Windows 右键菜单",
+ "pinToMain": "固定到主菜单",
+ "unpinFromMain": "从主菜单取消固定",
+ "pinNamedToMain": "将 {label} 固定到主菜单",
+ "unpinNamed": "取消固定 {label}"
+}

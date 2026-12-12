@@ -1,0 +1,9 @@
+{
+ "@@locale": "en",
+ "resizeSidebar": "Resize sidebar",
+ "resizePane": "Resize pane",
+ "dropSwapPanes": "Drop to swap panes",
+ "dropSplitLeft": "Drop to split left",
+ "dropSplitRight": "Drop to split right",
+ "quickLauncherTitle": "MyExplorer Quick Launcher"
+}

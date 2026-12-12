@@ -1,0 +1,13 @@
+{
+ "@@locale": "en",
+ "folder": "Folder",
+ "extFile": "{ext} File",
+ "image": "Image",
+ "code": "Source File",
+ "document": "Document",
+ "archive": "Archive",
+ "audio": "Audio",
+ "video": "Video",
+ "executable": "Application",
+ "file": "File"
+}

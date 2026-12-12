@@ -1,0 +1,15 @@
+{
+ "@@locale": "en",
+ "status_clean": "Clean",
+ "status_modified": "Modified",
+ "status_added": "Added",
+ "status_deleted": "Deleted",
+ "status_untracked": "Untracked",
+ "status_conflict": "Conflict",
+ "status_ignored": "Ignored",
+ "statusBar_branch": "Git: {branch}",
+ "statusBar_conflicts": "{count} conflicts",
+ "statusBar_modified": "{count} modified",
+ "statusBar_untracked": "{count} untracked",
+ "statusBar_clickToRefresh": "Click to refresh"
+}

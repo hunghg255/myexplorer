@@ -1,0 +1,11 @@
+.{
+    .name = .myexplorer,
+    .version = "0.5.0",
+    .fingerprint = 0x194ee1bf1f28bb96,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        // myzig, a git submodule pinned to a commit (`git submodule update --init`).
+        .myzig = .{ .path = "third_party/myzig" },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "assets", "locales", "LICENSE" },
+}

@@ -1,0 +1,9 @@
+{
+ "@@locale": "en",
+ "openItem": "Open {label}",
+ "openFavorite": "Open favorite {label}",
+ "freeOf": "{free} free of {total}",
+ "recentLocations": "Recent locations",
+ "noRecentFolders": "No recent folders yet.",
+ "openRecentFolder": "Open recent folder {label}"
+}

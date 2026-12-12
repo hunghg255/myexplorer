@@ -1,0 +1,9 @@
+{
+ "@@locale": "zh",
+ "resizeSidebar": "调整侧边栏宽度",
+ "resizePane": "调整窗格宽度",
+ "dropSwapPanes": "释放以交换双栏窗格",
+ "dropSplitLeft": "释放以分屏到左侧",
+ "dropSplitRight": "释放以分屏到右侧",
+ "quickLauncherTitle": "MyExplorer 快速启动器"
+}

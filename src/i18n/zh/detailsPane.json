@@ -1,0 +1,18 @@
+{
+ "@@locale": "zh",
+ "currentFolder": "当前文件夹",
+ "contents": "内容",
+ "contentsValue": "{folders} 个文件夹，{files} 个文件",
+ "filesTotalSize": "文件总大小",
+ "preview3dPaused": "3D 预览已暂停",
+ "preview3dLoading": "正在加载 3D 预览…",
+ "preview3dUnavailable": "3D 预览不可用",
+ "moreSelected": "另选 {count} 项",
+ "browse": "浏览内容",
+ "dimensions": "尺寸",
+ "geometry": "网格几何",
+ "geometryValue": "{tris} 三角面 • {verts} 顶点",
+ "first8kb": "前 8 KB",
+ "binaryUnavailable": "二进制文件 — 无法预览文本内容。",
+ "readingPreview": "正在读取预览…"
+}

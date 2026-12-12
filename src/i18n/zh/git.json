@@ -1,0 +1,15 @@
+{
+ "@@locale": "zh",
+ "status_clean": "干净",
+ "status_modified": "已修改",
+ "status_added": "已暂存新增",
+ "status_deleted": "已删除",
+ "status_untracked": "未跟踪",
+ "status_conflict": "冲突",
+ "status_ignored": "已忽略",
+ "statusBar_branch": "Git: {branch}",
+ "statusBar_conflicts": "{count} 个冲突",
+ "statusBar_modified": "{count} 项修改",
+ "statusBar_untracked": "{count} 项未跟踪",
+ "statusBar_clickToRefresh": "点击刷新"
+}

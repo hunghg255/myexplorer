@@ -1,0 +1,12 @@
+{
+ "@@locale": "en",
+ "moreOptions": "More options",
+ "loadingExtensions": "Loading Windows extensions…",
+ "loadError": "Could not load shell extensions",
+ "noExtensions": "No additional shell extensions",
+ "showNativeMenu": "Show native Windows menu",
+ "pinToMain": "Pin to main menu",
+ "unpinFromMain": "Unpin from main menu",
+ "pinNamedToMain": "Pin {label} to main menu",
+ "unpinNamed": "Unpin {label}"
+}

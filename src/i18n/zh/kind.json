@@ -1,0 +1,13 @@
+{
+ "@@locale": "zh",
+ "folder": "文件夹",
+ "extFile": "{ext} 文件",
+ "image": "图像",
+ "code": "源代码文件",
+ "document": "文档",
+ "archive": "压缩包",
+ "audio": "音频",
+ "video": "视频",
+ "executable": "应用程序",
+ "file": "文件"
+}

@@ -1,0 +1,17 @@
+{
+ "@@locale": "en",
+ "title": "Properties",
+ "systemProperties": "System Properties",
+ "openSystemProperties": "Open system Properties dialog",
+ "readOnly": "Read-only",
+ "hidden": "Hidden",
+ "sizeBytes": "{formatted} ({bytes} bytes)",
+ "contains": "Contains",
+ "containsValue": "{files} files, {folders} folders",
+ "created": "Created",
+ "modified": "Modified",
+ "calculatingStats": "Calculating size and stats…",
+ "calculating": "Calculating…",
+ "calculateSha256": "Calculate SHA-256",
+ "copyHash": "Copy hash"
+}

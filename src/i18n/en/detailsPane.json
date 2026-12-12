@@ -1,0 +1,18 @@
+{
+ "@@locale": "en",
+ "currentFolder": "Current folder",
+ "contents": "Contents",
+ "contentsValue": "{folders} folders, {files} files",
+ "filesTotalSize": "Files total size",
+ "preview3dPaused": "3D preview paused",
+ "preview3dLoading": "Loading 3D preview…",
+ "preview3dUnavailable": "3D preview unavailable",
+ "moreSelected": "+{count} more",
+ "browse": "Browse",
+ "dimensions": "Dimensions",
+ "geometry": "Geometry",
+ "geometryValue": "{tris} tris • {verts} verts",
+ "first8kb": "First 8 KB",
+ "binaryUnavailable": "Binary file — preview unavailable.",
+ "readingPreview": "Reading preview…"
+}

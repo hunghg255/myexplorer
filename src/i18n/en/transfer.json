@@ -1,0 +1,22 @@
+{
+ "@@locale": "en",
+ "cancellingCompress": "Cancelling compression…",
+ "cancellingExtract": "Cancelling extraction…",
+ "cancellingTransfer": "Cancelling transfer…",
+ "cancellingDelete": "Cancelling deletion…",
+ "cancellingTrash": "Cancelling move to Recycle Bin…",
+ "compressingTo": "Compressing to {target}",
+ "compressingArchive": "Compressing archive",
+ "extractingTarget": "Extracting {target}",
+ "extractingArchive": "Extracting archive",
+ "deletingTarget": "Deleting {target}",
+ "deletingItems": "Deleting items",
+ "trashingTarget": "Moving {target} to Recycle Bin",
+ "trashingItems": "Moving items to Recycle Bin",
+ "movingTo": "Moving to {folder}",
+ "copyingTo": "Copying to {folder}",
+ "paused": "Paused",
+ "pause": "Pause",
+ "resume": "Resume",
+ "cancelling": "Cancelling"
+}

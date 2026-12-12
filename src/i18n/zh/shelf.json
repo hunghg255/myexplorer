@@ -1,0 +1,19 @@
+{
+ "@@locale": "zh",
+ "title": "暂存架",
+ "addToShelf": "加入暂存架",
+ "alreadyInShelf": "所选项目已在暂存架中",
+ "addedOne": "已将“{name}”加入暂存架",
+ "addedMany": "已将 {count} 个项目加入暂存架",
+ "openFolderToTransfer": "请先打开一个本地文件夹，再从暂存架移动或复制项目。",
+ "moveHere": "移至此处",
+ "copyHere": "复制到此处",
+ "clear": "清空",
+ "hide": "隐藏暂存架",
+ "dropHere": "拖放至此加入暂存架",
+ "dropToStage": "松开鼠标以加入暂存架",
+ "emptyHint": "将文件拖放到此处，或在右键/工具栏点击「加入暂存架」以跨目录收集文件。",
+ "removeItem": "从暂存架移除 {name}",
+ "remove": "从暂存架移除",
+ "toggleTooltip": "切换文件暂存架"
+}

@@ -1,0 +1,18 @@
+{
+ "@@locale": "en",
+ "extractTo": "Extract to {label}",
+ "copyTo": "Copy to {label}",
+ "moveTo": "Move to {label}",
+ "addToShelf": "Add to Shelf",
+ "pinToFavorites": "Pin to Favorites",
+ "openInNewTab": "Open in new tab",
+ "addTag": "Tag as {label}",
+ "dropOnTag": "Drop on a tag",
+ "splitWith": "Split with {label}",
+ "splitLeft": "Split left",
+ "splitRight": "Split right",
+ "detachToNewTab": "Detach to new tab",
+ "detachToNewWindow": "Open in new window",
+ "moveToWindow": "Move to window",
+ "swapPanes": "Swap panes"
+}

@@ -1,0 +1,15 @@
+{
+ "@@locale": "en",
+ "countSingle": "1 item",
+ "countMany": "{count} items",
+ "filteredCount": "{shown} of {total} items",
+ "selectedCount": "{count} selected",
+ "cutCount": "{count} cut",
+ "copiedCount": "{count} copied",
+ "dismissNotice": "Dismiss notice",
+ "detailsView": "Details view",
+ "gridView": "Grid view",
+ "columnsView": "Columns view",
+ "dualPane": "Dual pane",
+ "toggleDetailsPane": "Toggle details pane"
+}

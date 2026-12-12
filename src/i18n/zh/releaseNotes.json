@@ -1,0 +1,12 @@
+{
+ "@@locale": "zh",
+ "title": "MyExplorer {version} 的更新内容",
+ "fallbackTitle": "更新内容",
+ "releasedOn": "{date} 发布",
+ "viewOnGithub": "在 GitHub 上查看",
+ "empty": "此版本暂未提供详细更新说明。",
+ "sectionBreaking": "破坏性变更",
+ "sectionAdded": "新功能",
+ "sectionChanged": "优化与变更",
+ "sectionFixed": "问题修复"
+}

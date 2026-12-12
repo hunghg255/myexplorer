@@ -1,0 +1,19 @@
+{
+ "@@locale": "zh",
+ "other": "其他",
+ "today": "今天",
+ "yesterday": "昨天",
+ "earlierThisWeek": "本周早些时候",
+ "lastWeek": "上周",
+ "earlierThisMonth": "本月早些时候",
+ "lastMonth": "上个月",
+ "earlierThisYear": "今年早些时候",
+ "longTimeAgo": "很久以前",
+ "unspecified": "未指定",
+ "empty": "空 (0 B)",
+ "tiny": "极小 (0 – 16 KB)",
+ "small": "小 (16 KB – 1 MB)",
+ "medium": "中等 (1 MB – 128 MB)",
+ "large": "大 (128 MB – 1 GB)",
+ "huge": "超大 (> 1 GB)"
+}

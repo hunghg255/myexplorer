@@ -1,0 +1,17 @@
+{
+ "@@locale": "zh",
+ "openApp": "打开 MyExplorer",
+ "newWindow": "新建窗口",
+ "quickLauncher": "快速启动器",
+ "checkUpdates": "检查更新…",
+ "updateAvailableMenu": "发现新版本 (v{version})…",
+ "updateDownloadingMenu": "正在下载 v{version}…",
+ "updateDownloadingPctMenu": "正在下载 v{version} ({pct}%)…",
+ "updateReadyMenu": "重启并安装 v{version}",
+ "tooltipUpdateAvailable": "MyExplorer — 发现新版本 v{version}",
+ "tooltipUpdateDownloading": "MyExplorer — 正在下载更新 v{version}…",
+ "tooltipUpdateDownloadingPct": "MyExplorer — 正在下载更新 v{version} ({pct}%)",
+ "tooltipUpdateReady": "MyExplorer — 新版本 v{version} 已就绪，重启即可安装",
+ "settings": "设置…",
+ "quitApp": "退出 MyExplorer"
+}

@@ -1,0 +1,21 @@
+{
+ "@@locale": "en",
+ "title": "Destination already has “{name}”",
+ "descMove": "Choose how to resolve this conflict while moving into “{folder}”.",
+ "descCopy": "Choose how to resolve this conflict while copying to “{folder}”.",
+ "descExtract": "Choose how to resolve this conflict while extracting into “{folder}”.",
+ "skip": "Skip",
+ "keepBoth": "Keep both",
+ "overwrite": "Overwrite",
+ "conflictOf": "Conflict {current} of {total}",
+ "incoming": "Incoming",
+ "existing": "Existing in destination",
+ "moveBadge": "Move",
+ "copyBadge": "Copy",
+ "extractBadge": "Extract",
+ "inFolder": "in {folder}",
+ "folderMeta": "Folder · Modified {date}",
+ "fileMeta": "{size} · Modified {date}",
+ "applyAll": "Apply to all {count} remaining conflicts",
+ "applyAllA11y": "Apply to all remaining conflicts"
+}

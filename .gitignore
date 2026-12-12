@@ -1,7 +1,5 @@
-.nsh/
-target/
-ext/*/target/
-dist/
+.zig-cache/
+zig-out/
 *.log
 .DS_Store
 Thumbs.db

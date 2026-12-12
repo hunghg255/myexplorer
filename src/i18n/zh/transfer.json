@@ -1,0 +1,22 @@
+{
+ "@@locale": "zh",
+ "cancellingCompress": "正在取消压缩…",
+ "cancellingExtract": "正在取消解压…",
+ "cancellingTransfer": "正在取消传输…",
+ "cancellingDelete": "正在取消删除…",
+ "cancellingTrash": "正在取消移至回收站…",
+ "compressingTo": "正在压缩为 {target}",
+ "compressingArchive": "正在压缩归档",
+ "extractingTarget": "正在解压 {target}",
+ "extractingArchive": "正在解压归档",
+ "deletingTarget": "正在永久删除 {target}",
+ "deletingItems": "正在永久删除项目",
+ "trashingTarget": "正在将 {target} 移至回收站",
+ "trashingItems": "正在移至回收站",
+ "movingTo": "正在移动到 {folder}",
+ "copyingTo": "正在复制到 {folder}",
+ "paused": "已暂停",
+ "pause": "暂停",
+ "resume": "继续",
+ "cancelling": "取消中"
+}

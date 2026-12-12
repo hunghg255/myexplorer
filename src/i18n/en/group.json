@@ -1,0 +1,19 @@
+{
+ "@@locale": "en",
+ "other": "Other",
+ "today": "Today",
+ "yesterday": "Yesterday",
+ "earlierThisWeek": "Earlier this week",
+ "lastWeek": "Last week",
+ "earlierThisMonth": "Earlier this month",
+ "lastMonth": "Last month",
+ "earlierThisYear": "Earlier this year",
+ "longTimeAgo": "A long time ago",
+ "unspecified": "Unspecified",
+ "empty": "Empty (0 B)",
+ "tiny": "Tiny (0 – 16 KB)",
+ "small": "Small (16 KB – 1 MB)",
+ "medium": "Medium (1 MB – 128 MB)",
+ "large": "Large (128 MB – 1 GB)",
+ "huge": "Huge (> 1 GB)"
+}

@@ -1,0 +1,12 @@
+{
+ "@@locale": "en",
+ "title": "What's New in MyExplorer {version}",
+ "fallbackTitle": "Release notes",
+ "releasedOn": "Released {date}",
+ "viewOnGithub": "View on GitHub",
+ "empty": "No detailed release notes were provided for this version.",
+ "sectionBreaking": "Breaking Changes",
+ "sectionAdded": "New Features",
+ "sectionChanged": "Improvements",
+ "sectionFixed": "Bug Fixes"
+}

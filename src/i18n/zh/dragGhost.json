@@ -1,0 +1,18 @@
+{
+ "@@locale": "zh",
+ "extractTo": "解压到 {label}",
+ "copyTo": "复制到 {label}",
+ "moveTo": "移动到 {label}",
+ "addToShelf": "加入暂存架",
+ "pinToFavorites": "固定到收藏夹",
+ "openInNewTab": "在新标签页中打开",
+ "addTag": "添加“{label}”标签",
+ "dropOnTag": "拖到下方颜色标签",
+ "splitWith": "与 {label} 双栏分屏",
+ "splitLeft": "分屏到左侧",
+ "splitRight": "分屏到右侧",
+ "detachToNewTab": "拆分为新标签页",
+ "detachToNewWindow": "拖出到新窗口",
+ "moveToWindow": "移入此窗口",
+ "swapPanes": "交换窗格"
+}

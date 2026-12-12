@@ -1,0 +1,17 @@
+{
+ "@@locale": "en",
+ "openApp": "Open MyExplorer",
+ "newWindow": "New Window",
+ "quickLauncher": "Quick Launcher",
+ "checkUpdates": "Check for Updates…",
+ "updateAvailableMenu": "Update Available (v{version})…",
+ "updateDownloadingMenu": "Downloading v{version}…",
+ "updateDownloadingPctMenu": "Downloading v{version} ({pct}%)…",
+ "updateReadyMenu": "Restart to Install v{version}",
+ "tooltipUpdateAvailable": "MyExplorer — Update v{version} available",
+ "tooltipUpdateDownloading": "MyExplorer — Downloading v{version}…",
+ "tooltipUpdateDownloadingPct": "MyExplorer — Downloading v{version} ({pct}%)",
+ "tooltipUpdateReady": "MyExplorer — Update v{version} ready to install",
+ "settings": "Settings…",
+ "quitApp": "Quit MyExplorer"
+}

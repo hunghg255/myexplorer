@@ -1,0 +1,21 @@
+{
+ "@@locale": "zh",
+ "title": "目标位置已存在“{name}”",
+ "descMove": "移动到“{folder}”时发生冲突，请选择处理方式。",
+ "descCopy": "复制到“{folder}”时发生冲突，请选择处理方式。",
+ "descExtract": "解压到“{folder}”时发生冲突，请选择处理方式。",
+ "skip": "跳过",
+ "keepBoth": "保留两者",
+ "overwrite": "覆盖",
+ "conflictOf": "冲突 {current} / {total}",
+ "incoming": "源文件",
+ "existing": "目标位置现有文件",
+ "moveBadge": "移动",
+ "copyBadge": "复制",
+ "extractBadge": "解压",
+ "inFolder": "位于 {folder}",
+ "folderMeta": "文件夹 · 修改于 {date}",
+ "fileMeta": "{size} · 修改于 {date}",
+ "applyAll": "对剩余全部 {count} 个冲突执行相同操作",
+ "applyAllA11y": "对剩余所有冲突应用相同操作"
+}

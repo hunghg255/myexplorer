@@ -1,0 +1,14 @@
+{
+ "@@locale": "zh",
+ "red": "红色",
+ "orange": "橙色",
+ "yellow": "黄色",
+ "green": "绿色",
+ "blue": "蓝色",
+ "purple": "紫色",
+ "tagTitle": "{label}标签",
+ "assignTags": "设置标签",
+ "clearTags": "清除标签",
+ "noTaggedItems": "没有标记为“{label}”的项目",
+ "noTaggedItemsDesc": "右键点击任意文件或文件夹并选择“标签”即可添加标记。"
+}
