@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - run: zig build lines
+      - run: zig build test
+      - run: zig build test-service
+      - name: Cross-build the Windows app
+        run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseSmall
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      # The Windows code paths (Win32, COM, WinRT, NTFS) only run here.
+      - run: zig build test
+      - run: zig build test-service
+      - run: zig build -Doptimize=ReleaseSmall -Dwindows-gui=true -Dstrip=true
+      - name: Headless smoke test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force demo | Out-Null
+          Set-Content demo/hello.txt "hi"
+          ./zig-out/bin/myexplorer.exe demo --myzig-snapshot=shot.png
+          if (!(Test-Path shot.png)) { throw "no snapshot" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myexplorer-windows-x64
+          path: |
+            zig-out/bin/myexplorer.exe
+            zig-out/bin/MyExplorerIndexService.exe
+            shot.png
