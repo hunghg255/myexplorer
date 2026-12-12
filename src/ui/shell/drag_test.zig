@@ -148,10 +148,6 @@ test "a pane header dragged to the other half swaps, to the tab bar detaches" {
     moveSteps(&tr, rx, hy, rx, 20);
     release(&tr);
     try t.expectEqual(n + 1, ts.tabs.items.len);
-    if (!endsWith(ts.activeTab().left.path, "t1")) {
-        std.debug.print("pane drop: active={d} hy={d} rx={d} ws={any}\n", .{ ts.active_tab_id, hy, rx, ws });
-        for (ts.tabs.items) |tab| std.debug.print("  tab {d}: dual={} left={s} right={s}\n", .{ tab.id, tab.dual_pane, tab.left.path, tab.right.path });
-    }
     try t.expect(endsWith(ts.activeTab().left.path, "t1"));
     try t.expect(!ts.activeTab().dual_pane);
 }

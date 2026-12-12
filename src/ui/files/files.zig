@@ -47,7 +47,7 @@ fn pane(w: *Win, c: *ui.Context, id: PaneId, dual: bool) void {
     const ts = &w.tabs;
     const path = ts.paneState(id).path;
     const active = ts.activePane() == id;
-    const box = c.open(.{ .width = .fill, .height = .fill, .background = th.surface.alpha(theme.active(c).materials.surface) }, if (id == .left) "pane-left" else "pane-right");
+    const box = c.open(.{ .width = .fill, .min_width = 0, .height = .fill, .background = th.surface.alpha(theme.active(c).materials.surface) }, if (id == .left) "pane-left" else "pane-right");
     defer c.end();
     if (dual) header(w, c, id, active);
     if (!app.paths.isNonDirectoryPath(path)) drag.target(w, c, box, .{ .id = if (id == .left) "pane:left" else "pane:right", .kind = .pane, .dest_path = path, .priority = 10, .rect = undefined });
