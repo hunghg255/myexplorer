@@ -59,7 +59,7 @@ pub fn view(w: *Win, c: *ui.Context, id: PaneId) void {
         while (m.next()) |ri| {
             const e = lists[ci][ri];
             const fi = entry.icon(e);
-            icons.icon(c, fi.name, .{ .size = theme.metrics(c).file_icon, .tone = fi.tone });
+            icons.withGitBadge(c, fi.name, .{ .size = theme.metrics(c).file_icon, .tone = fi.tone }, entry.gitStatus(w, e));
             common.fitText(c, app.format.displayName(e, w.ex.prefs.show_file_extensions), .{ .size = theme.fontSize(c, 13) }, 160);
             ui.spacer(c);
             if (e.is_dir) icons.icon(c, "chevron-right", .{ .size = 12, .tone = .muted });

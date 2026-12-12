@@ -282,6 +282,9 @@ fn shortcutMenu(w: *Win, c: *ui.Context) void {
     }
     if (fav and m.item(L.commandBar.text(.unpinFromFavorites), .{ .icon = "pin-off" })) glue.actions.toggleFavorite(w, path);
     if (m.item(L.common.text(.copyPath), .{ .icon = "copy" })) w.ex.copyText(path);
+    if (prefs.disk_tree_enabled and !app.paths.isNonDirectoryPath(path)) {
+        if (m.item(L.fileList.text(.analyzeFolderSpaceMenu), .{ .icon = "chart-pie" })) glue.actions_extra.openDiskTree(w, path);
+    }
 }
 
 test {

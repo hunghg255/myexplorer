@@ -8,6 +8,8 @@ const fs = @import("../core/fs/fs.zig");
 const jobs = @import("../core/jobs.zig");
 const ViewState = @import("../ui/shell/state.zig").ViewState;
 const explorer_mod = @import("explorer.zig");
+const archive_ops = @import("archive_ops.zig");
+const disktree_state = @import("disktree_state.zig");
 const Explorer = explorer_mod.Explorer;
 const Allocator = std.mem.Allocator;
 const PaneId = app.pane.PaneId;
@@ -40,6 +42,17 @@ pub const Win = struct {
     /// The native window (`*myzig.Window`), set by main.
     native: ?*anyopaque = null,
     watched_sig: u64 = 0,
+    /// The archive operation waiting on a prompt or a job (archive_ops.zig).
+    archive_op: ?archive_ops.Op = null,
+    /// What each pane's git query was started for, and its refresh tick.
+    git_sig: [2]u64 = .{ 0, 0 },
+    git_tick: [2]u32 = .{ 0, 0 },
+    /// What each pane's automatic folder sizes were started for.
+    auto_size_sig: [2]u64 = .{ 0, 0 },
+    /// DiskTree sessions of this window's disktree:// tabs.
+    disktree: disktree_state.Sessions = .{},
+    /// The Properties dialog's data (props.zig).
+    props: ?*@import("props.zig").Props = null,
 
     pub fn init(w: *Win, ex: *Explorer, spec: *app.windows.Spec) !void {
         const gpa = ex.gpa;
@@ -65,6 +78,9 @@ pub const Win = struct {
 
     pub fn deinit(w: *Win) void {
         const gpa = w.ex.gpa;
+        archive_ops.deinitWin(w);
+        w.disktree.deinit(w.ex);
+        @import("props.zig").close(w);
         w.clearConfirm();
         if (w.pending) |*p| p.planner.deinit();
         w.view.deinit();
@@ -92,6 +108,7 @@ pub const Win = struct {
     fn sourceVersion(w: *Win, path: []const u8) u32 {
         if (app.paths.isTagView(path)) return w.ex.tags.version;
         if (app.paths.isLinuxView(path)) return w.ex.shared.wsl_version;
+        if (app.paths.isArchiveView(path)) return w.ex.passwords.version;
         return 0;
     }
 
@@ -100,13 +117,16 @@ pub const Win = struct {
         for (w.shownPanes()) |id| {
             w.syncLoad(id);
             w.syncOrder(id);
+            w.ex.git.syncPane(w, id);
+            w.syncAutoSizes(id);
         }
         w.syncWatch();
+        w.disktree.sync(w);
     }
 
     fn syncLoad(w: *Win, id: PaneId) void {
         const p = w.tabs.paneState(id);
-        if (app.paths.isNonDirectoryPath(p.path) and !app.paths.isTagView(p.path) and !app.paths.isLinuxView(p.path)) {
+        if (app.paths.isNonDirectoryPath(p.path) and !app.paths.isTagView(p.path) and !app.paths.isLinuxView(p.path) and !app.paths.isArchiveView(p.path)) {
             const v = w.pv(id);
             if (v.listing != null or v.key != null) {
                 v.deinit(w.ex.gpa);
@@ -153,6 +173,28 @@ pub const Win = struct {
             .tz_min = w.ex.tz_min,
         }) catch {};
         w.view.panes[i].listingChanged();
+    }
+
+    /// Folder sizes of the pane's folders, when the pref asks for them.
+    fn syncAutoSizes(w: *Win, id: PaneId) void {
+        const i = @backingInt(id);
+        const ex = w.ex;
+        const path = w.tabs.paneState(id).path;
+        if (!ex.prefs.auto_calculate_folder_sizes or app.paths.isNonDirectoryPath(path) or w.pv(id).state != .ready) {
+            w.auto_size_sig[i] = 0;
+            return;
+        }
+        var h = std.hash.Wyhash.init(11);
+        h.update(path);
+        h.update(std.mem.asBytes(&w.listing_gen[i]));
+        const sig = h.final() | 1;
+        if (sig == w.auto_size_sig[i]) return;
+        w.auto_size_sig[i] = sig;
+        var name: [24]u8 = undefined;
+        const channel = std.fmt.bufPrint(&name, "auto:{d}:{d}", .{ w.serial, i }) catch "auto";
+        const entries = if (w.pv(id).listing) |l| l.entries else return;
+        ex.sizes.calculate(ex.backend, entries, .{ .channel = channel }) catch {};
+        ex.ensureTick();
     }
 
     /// Watches the folders shown by every window (tick.zig drains changes).
@@ -202,6 +244,7 @@ const LoadJob = struct {
     show_hidden: bool,
     wsl: []const app.shared.WslDistro,
     tagged: []const []const u8,
+    archive_password: ?[]const u8 = null,
     result: anyerror!fs.Listing = error.Cancelled,
 
     fn start(w: *Win, id: PaneId, key: app.listing.Key, path: []const u8) !void {
@@ -223,11 +266,18 @@ const LoadJob = struct {
             for (ex.shared.wsl, list) |d, *o| o.* = .{ .name = try a.dupe(u8, d.name), .path = try a.dupe(u8, d.path), .version = d.version, .is_default = d.is_default };
             j.wsl = list;
         }
+        if (try app.archive_path.parse(a, path)) |parsed| {
+            if (ex.passwords.get(parsed.archive)) |pw| j.archive_password = try a.dupe(u8, pw);
+        }
         jobs.submit(&j.job);
     }
 
     fn run(jb: *jobs.Job) void {
         const j: *LoadJob = @fieldParentPtr("job", jb);
+        if (app.archive_path.parse(j.arena.allocator(), j.path) catch null) |parsed| {
+            j.result = j.ex.archives.listArchiveDir(parsed.archive, parsed.inner, j.archive_password);
+            return;
+        }
         j.result = app.listing.load(j.ex.gpa, j.ex.backend, j.path, j.show_hidden, j.wsl, j.tagged);
     }
 
@@ -246,6 +296,9 @@ const LoadJob = struct {
             return;
         };
         const i = @backingInt(j.pane);
+        if (app.paths.isArchiveView(j.path)) {
+            if (j.result) |_| archive_ops.listingLoaded(w, j.path) else |e| archive_ops.listingFailed(w, j.path, @errorName(e));
+        }
         w.pv(j.pane).apply(ex.gpa, j.key, j.result);
         w.listing_gen[i] +%= 1;
         // The window may have moved on: `apply` dropped a stale result.

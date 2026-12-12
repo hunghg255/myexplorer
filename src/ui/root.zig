@@ -13,6 +13,7 @@ const shell = @import("shell/shell.zig");
 const sidebar = @import("sidebar/sidebar.zig");
 const files = @import("files/files.zig");
 const split = @import("widgets/split.zig");
+const disktree = @import("disktree/disktree.zig");
 const Win = glue.Win;
 
 pub const shell_mod = shell;
@@ -88,17 +89,26 @@ fn main(w: *Win, c: *ui.Context) void {
         shell.command_bar.view(w, c);
     }
     const ex = w.ex;
+    if (app.paths.isDiskTreeView(path)) {
+        disktree.view(w, c);
+        shell.shelf_panel.view(w, c);
+        shell.overlays.banner(w, c);
+        shell.status_bar.view(w, c);
+        return;
+    }
     var inner = split.split(c, &ex.prefs.details_width, .{ .side = .end, .min = 220, .max = 420, .other_min = 320, .default = 268, .collapsed = !ex.prefs.details_open, .key = "details-split" });
     files.view(w, c);
     inner.second();
     if (inner.visible) files.details_pane.view(w, c);
     const ir = inner.end();
     if (ir.committed or ir.reset) ex.prefs.setDetailsWidth(ex.prefs.details_width);
+    shell.shelf_panel.view(w, c);
     shell.overlays.banner(w, c);
     shell.status_bar.view(w, c);
 }
 
 test {
+    _ = disktree;
     _ = shell;
     _ = sidebar;
     _ = files;

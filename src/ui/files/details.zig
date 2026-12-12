@@ -120,7 +120,7 @@ fn row(w: *Win, c: *ui.Context, id: PaneId, e: fs.FileEntry, hc: []const columns
         .name => {
             // The row's gap (8) between cells comes off each cell.
             _ = c.open(.{ .direction = .row, .width = .{ .px = h.width - 16 }, .gap = 8, .align_items = .center }, null);
-            icons.icon(c, fi.name, .{ .size = theme.metrics(c).file_icon, .tone = fi.tone, .frame = 16 });
+            icons.withGitBadge(c, fi.name, .{ .size = theme.metrics(c).file_icon, .tone = fi.tone, .frame = 16 }, entry.gitStatus(w, e));
             if (!entry.renameField(w, c, id, e, .fill, false)) {
                 const tags = entry.tagColors(w, c, e.path);
                 const tag_w: f32 = if (tags.len > 0) @as(f32, @floatFromInt(tags.len)) * 10 + 4 else 0;

@@ -60,7 +60,13 @@ fn content(w: *Win, c: *ui.Context, id: PaneId) void {
     const pv = &ts.views[@backingInt(id)];
     const pane_state = ts.paneState(id);
     const list = ts.visibleEntries(id);
+    const in_archive = app.paths.isArchiveView(pane_state.path);
+    if (in_archive) archiveBanner(w, c, id);
     if (pv.state == .failed and pv.listing == null) {
+        if (in_archive and glue.archive_ops.isPasswordError(pv.error_message orelse "")) {
+            const wrong = std.mem.eql(u8, pv.error_message.?, "InvalidPassword");
+            return state(w, c, id, "lock", if (wrong) L.dialogs.text(.wrongPasswordTitle) else L.dialogs.text(.encryptedArchiveTitle), L.dialogs.text(.encryptedArchiveDesc), .unlock);
+        }
         return state(w, c, id, "alert-circle", L.fileList.text(.couldNotOpenFolder), pv.error_message orelse "", .retry);
     }
     if (pv.listing == null and pv.loading()) {
@@ -74,6 +80,7 @@ fn content(w: *Win, c: *ui.Context, id: PaneId) void {
     }
     if (list.len == 0 and pv.listing != null) {
         if (pane_state.search_query.len > 0) return state(w, c, id, "search", L.fileList.t(c, .noMatchingItems, .{ .query = pane_state.search_query }), L.fileList.text(.noMatchingItemsDesc), .clear_filter);
+        if (in_archive) return state(w, c, id, "file-archive", L.fileList.text(.emptyArchiveFolder), L.fileList.text(.emptyArchiveFolderDesc), .none);
         return state(w, c, id, "folder-open", L.fileList.text(.emptyFolder), L.fileList.text(.emptyFolderDesc), if (app.paths.isNonDirectoryPath(pane_state.path)) .none else .new_folder);
     }
     const lay = ts.layout(id);
@@ -85,7 +92,31 @@ fn content(w: *Win, c: *ui.Context, id: PaneId) void {
     }
 }
 
-const StateAction = enum { none, retry, clear_filter, new_folder };
+/// An archive view's strip: the archive's name and folder inside, unlock
+/// when it needs a password (exit and extract live in the command bar).
+fn archiveBanner(w: *Win, c: *ui.Context, id: PaneId) void {
+    const th = c.theme;
+    var buf: [4096]u8 = undefined;
+    const a = glue.archive_ops.currentArchive(w, id, &buf) orelse return;
+    const pv = &w.tabs.views[@backingInt(id)];
+    const locked = pv.state == .failed and glue.archive_ops.isPasswordError(pv.error_message orelse "");
+    _ = c.open(.{ .direction = .row, .width = .fill, .gap = 8, .padding = .xy(12, 6), .align_items = .center, .background = th.accent.alpha(0.06) }, "archive-banner");
+    icons.icon(c, "file-archive", .{ .size = 15, .tone = .archive });
+    _ = c.open(.{ .grow = 1 }, null);
+    const inner = glue.archive_ops.innerOf(w.tabs.paneState(id).path) orelse "";
+    common.fitText(c, if (inner.len > 0) c.print("{s}  ›  {s}", .{ app.paths.folderTitle(a), inner }) else app.paths.folderTitle(a), .{ .size = theme.fontSize(c, 13), .weight = .semibold }, 600);
+    c.end();
+    if (inner.len == 0) ui.text(c, L.fileList.text(.archiveRootReadOnly), .{ .size = theme.fontSize(c, 11), .color = th.muted });
+    _ = c.open(.{ .direction = .row, .gap = 6 }, "archive-banner-actions");
+    if (locked and ui.button(c, L.dialogs.text(.unlockAction), .{ .size = 12, .icon = "lock" }).clicked) {
+        glue.archive_ops.unlock(w, a, std.mem.eql(u8, pv.error_message.?, "InvalidPassword"));
+    }
+    c.end();
+    c.end();
+    _ = c.leaf(.{ .width = .fill, .height = .{ .px = 1 }, .background = th.border }, .none, null);
+}
+
+const StateAction = enum { none, retry, clear_filter, new_folder, unlock };
 
 /// An empty state: icon, title, description, one action.
 fn state(w: *Win, c: *ui.Context, id: PaneId, icon: []const u8, title: []const u8, desc: []const u8, action: StateAction) void {
@@ -108,6 +139,12 @@ fn state(w: *Win, c: *ui.Context, id: PaneId, icon: []const u8, title: []const u
         .clear_filter => if (ui.button(c, L.common.text(.clearFilter), .{ .size = 13 }).clicked) {
             w.view.search.clear();
             ts.clearSearch(id) catch {};
+        },
+        .unlock => if (ui.button(c, L.dialogs.text(.enterPasswordAction), .{ .size = 13, .variant = .primary, .icon = "lock" }).clicked) {
+            var buf: [4096]u8 = undefined;
+            const pv = &ts.views[@backingInt(id)];
+            const wrong = std.mem.eql(u8, pv.error_message orelse "", "InvalidPassword");
+            if (glue.archive_ops.currentArchive(w, id, &buf)) |a| glue.archive_ops.unlock(w, a, wrong);
         },
         .new_folder => if (ui.button(c, L.commandBar.text(.newFolderEllipsis), .{ .size = 13, .icon = "folder-plus" }).clicked) {
             ts.setActivePane(id);

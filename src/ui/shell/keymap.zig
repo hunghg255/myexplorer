@@ -15,7 +15,7 @@ fn sc(c: *ui.Context, key: u21, mods: struct { cmd: bool = false, alt: bool = fa
 
 /// A modal (dialog, conflict, confirm) is open: only it takes keys.
 fn modal(w: *Win) bool {
-    return w.confirm != null or w.ui.dialog != null or w.ui.conflict != null;
+    return w.confirm != null or w.ui.dialog != null or w.ui.conflict != null or w.ui.properties != null;
 }
 
 pub fn handle(w: *Win, c: *ui.Context) void {
@@ -69,8 +69,10 @@ pub fn handle(w: *Win, c: *ui.Context) void {
     if (c.input.key == .f2) {
         c.input.key = null;
         c.changed = true;
-        return actions.startRename(w);
+        return glue.actions_extra.rename(w);
     }
+    if (sc(c, S.enter, .{ .alt = true })) return glue.props.openSelection(w);
+    if (sc(c, 's', .{ .alt = true, .shift = true })) return glue.actions_extra.toggleShelf(w);
     if (sc(c, 'c', .{ .cmd = true, .shift = true })) return actions.copyPaths(w);
     if (sc(c, 'c', .{ .cmd = true })) return actions.setClipboard(w, .copy);
     if (sc(c, 'x', .{ .cmd = true })) return actions.setClipboard(w, .cut);

@@ -34,6 +34,7 @@ fn entryMenu(w: *Win, c: *ui.Context, id: PaneId) void {
         if (m.item(L.common.text(.openInNewTab), .{ .icon = "plus" })) for (chosen) |e| if (e.is_dir) actions.openInNewTab(w, e.path);
         if (one and m.item(L.common.text(.openInNewWindow), .{ .icon = "app-window" })) w.ex.openWindow(.{ .initial_path = first.path }) catch {};
     }
+    archiveItems(w, c, m, id, chosen, archive);
     m.separator();
     if (!archive and m.item(L.common.text(.cut), .{ .icon = "scissors", .shortcut = labels.shortcutLabel("⌘X") })) actions.setClipboard(w, .cut);
     if (m.item(L.common.text(.copy), .{ .icon = "copy", .shortcut = labels.shortcutLabel("⌘C") })) actions.setClipboard(w, .copy);
@@ -41,6 +42,7 @@ fn entryMenu(w: *Win, c: *ui.Context, id: PaneId) void {
         if (m.item(L.common.text(.pasteHere), .{ .icon = "clipboard-paste" })) pasteInto(w, first.path);
     }
     if (!archive and m.item(L.common.text(.rename), .{ .icon = "pencil", .shortcut = "F2" })) actions.startRename(w);
+    if (!archive and !one and m.item(L.common.text(.batchRenameEllipsis), .{ .icon = "pencil" })) glue.actions_extra.openBatchRename(w);
     if (m.item(if (first.is_dir and one) L.common.text(.copyFolderPath) else L.common.text(.copyPath), .{ .icon = "copy", .shortcut = labels.shortcutLabel("⇧⌘C") })) actions.copyPaths(w);
     if (m.item(L.shelf.text(.addToShelf), .{ .icon = "inbox" })) actions.addToShelf(w);
     if (w.ex.prefs.file_tags_enabled and !archive) if (m.submenu(L.common.text(.tags))) |sub| {
@@ -59,11 +61,47 @@ fn entryMenu(w: *Win, c: *ui.Context, id: PaneId) void {
         if (m.item(L.fileList.text(.moveToOtherPane), .{ .icon = "folder-input" })) actions.toOtherPane(w, id, .move);
     }
     m.separator();
-    if (m.item(L.common.text(.properties), .{ .icon = "info", .shortcut = labels.shortcutLabel("⌥↩") })) {
-        // The properties dialog is not built yet: the details pane shows the facts.
-        if (!w.ex.prefs.details_open) w.ex.prefs.toggleDetailsPane();
+    if (first.is_dir and one and !archive and w.ex.prefs.disk_tree_enabled) {
+        if (m.item(L.fileList.text(.analyzeFolderSpaceMenu), .{ .icon = "chart-pie" })) glue.actions_extra.openDiskTree(w, first.path);
     }
+    if (!archive and m.item(L.common.text(.properties), .{ .icon = "info", .shortcut = labels.shortcutLabel("⌥↩") })) glue.props.open(w, first);
     if (!archive and m.item(L.common.text(.deletePermanentlyEllipsis), .{ .icon = "trash-2", .shortcut = labels.shortcutLabel("⇧Del") })) actions.requestDelete(w);
+}
+
+/// Browse / extract an archive file, compress the selection, extract
+/// the items chosen inside an archive.
+fn archiveItems(w: *Win, c: *ui.Context, m: *ui.MenuPanel, id: PaneId, chosen: []const fs.FileEntry, archive: bool) void {
+    const ops = glue.archive_ops;
+    const first = chosen[0];
+    if (archive) {
+        m.separator();
+        if (m.item(L.commandBar.text(.extractSelected), .{ .icon = "file-archive" })) {
+            const a = w.ex.gpa;
+            var list: std.ArrayList([]const u8) = .empty;
+            defer list.deinit(a);
+            for (chosen) |e| list.append(a, e.path) catch return;
+            ops.extractSelected(w, list.items, null, id);
+        }
+        return;
+    }
+    const is_archive = chosen.len == 1 and !first.is_dir and app.archive_path.isBrowsable(first.path);
+    m.separator();
+    if (is_archive) {
+        if (!app.archive_path.is3mf(first.path) and m.item(L.fileList.text(.browseArchive), .{ .icon = "folder-open" })) ops.browse(w, first.path, false, id);
+        if (m.item(L.fileList.text(.extractHere), .{ .icon = "file-archive" })) ops.extractEntry(w, first, false, id, null, false);
+        if (m.item(L.fileList.t(c, .extractToFolder, .{ .name = app.archive_path.stemName(first.name) }), .{ .icon = "folder-input" })) ops.extractEntry(w, first, true, id, null, false);
+        if (m.item(L.fileList.text(.extractToCustom), .{ .icon = "folder-symlink" })) ops.openExtractDialog(w, first, id);
+    }
+    if (m.item(L.fileList.text(.compressToZip), .{ .icon = "file-archive" })) {
+        const a = w.ex.gpa;
+        var list: std.ArrayList([]const u8) = .empty;
+        defer list.deinit(a);
+        for (chosen) |e| list.append(a, e.path) catch return;
+        var name: ?[]const u8 = null;
+        if (chosen.len == 1) name = if (first.is_dir) first.name else app.archive_path.stemName(first.name);
+        ops.startCompress(w, list.items, w.tabs.paneState(id).path, .zip, name, null, id);
+    }
+    if (m.item(L.fileList.text(.compressAs), .{ .icon = "file-archive" })) ops.openCompressDialog(w, null, id);
 }
 
 fn pasteInto(w: *Win, dir: []const u8) void {
@@ -106,4 +144,9 @@ fn blankMenu(w: *Win, c: *ui.Context, id: PaneId) void {
     }
     if (m.item(L.common.text(.refresh), .{ .icon = "refresh-cw", .shortcut = "F5" })) ts.bumpRefreshTick(id);
     if (real and m.item(L.common.text(.copyFolderPath), .{ .icon = "copy" })) w.ex.copyText(path);
+    if (real and w.ex.prefs.disk_tree_enabled and m.item(L.fileList.text(.analyzeFolderSpaceMenu), .{ .icon = "chart-pie" })) glue.actions_extra.openDiskTree(w, path);
+    if (real) {
+        m.separator();
+        if (m.item(L.common.text(.properties), .{ .icon = "info" })) glue.props.open(w, .{ .name = app.paths.folderTitle(path), .path = path, .is_dir = true, .is_hidden = false, .size = 0, .modified_ms = 0, .extension = "", .kind = .folder });
+    }
 }

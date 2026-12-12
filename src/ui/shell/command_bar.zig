@@ -72,7 +72,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     if (button(c, "copy", .{ .tip = L.common.text(.copy), .shortcut = labels.shortcutLabel("⌘C"), .disabled = none }).clicked) actions.setClipboard(w, .copy);
     const can_paste = ex.clipboard.hasPasteable() and !tag_or_linux and !archive;
     if (button(c, "clipboard-paste", .{ .tip = L.common.text(.paste), .shortcut = labels.shortcutLabel("⌘V"), .disabled = !can_paste }).clicked) actions.paste(w);
-    if (button(c, "pencil", .{ .tip = L.common.text(.rename), .shortcut = "F2", .disabled = none or archive }).clicked) actions.startRename(w);
+    if (button(c, "pencil", .{ .tip = if (selected > 1) L.common.text(.batchRename) else L.common.text(.rename), .shortcut = "F2", .disabled = none or archive, .key = "commandbar-rename-btn" }).clicked) glue.actions_extra.rename(w);
     if (button(c, "inbox", .{ .tip = L.shelf.text(.addToShelf), .disabled = none, .key = "commandbar-add-shelf-btn" }).clicked) actions.addToShelf(w);
     if (button(c, "trash-2", .{ .tip = L.common.text(.delete), .shortcut = "Del", .disabled = none or archive, .tone = .destructive }).clicked) actions.requestDelete(w);
     if (ex.prefs.file_tags_enabled) {
@@ -96,11 +96,37 @@ pub fn view(w: *Win, c: *ui.Context) void {
         viewItems(w, p, null);
         p.end();
     }
+    archiveButtons(w, c, archive, selected);
     ui.spacer(c);
+    if (ex.prefs.disk_tree_enabled and !app.paths.isNonDirectoryPath(path)) {
+        if (button(c, "chart-pie", .{ .tip = L.commandBar.text(.analyzeSpaceTooltip), .key = "commandbar-disktree-btn" }).clicked) glue.actions_extra.openDiskTree(w, path);
+    }
     if (!app.paths.isNonDirectoryPath(path)) {
         const fav = ex.prefs.isFavorite(path);
         if (button(c, if (fav) "pin-off" else "pin", .{ .tip = (if (fav) L.commandBar.text(.unpinFromFavorites) else L.commandBar.text(.pinToFavorites)) }).clicked) actions.toggleFavorite(w, path);
     }
+}
+
+/// In an archive: exit, extract selected, extract all. Elsewhere, with
+/// one archive file chosen: extract all.
+fn archiveButtons(w: *Win, c: *ui.Context, archive: bool, selected: usize) void {
+    const ops = glue.archive_ops;
+    const ts = &w.tabs;
+    if (archive) {
+        divider(c);
+        if (button(c, "x", .{ .label = L.commandBar.text(.exitArchive), .key = "archive-exit-btn" }).clicked) {
+            var buf: [4096]u8 = undefined;
+            if (ops.currentArchive(w, null, &buf)) |a| if (app.paths.parentDir(a)) |parent| ts.navigate(parent, null, .{}) catch {};
+        }
+        if (button(c, "folder-input", .{ .label = L.commandBar.text(.extractSelected), .disabled = selected == 0, .key = "archive-extract-selected-btn" }).clicked) ops.extractSelected(w, null, null, null);
+        if (button(c, "file-archive", .{ .label = L.commandBar.text(.extractAll), .key = "archive-extract-all-btn" }).clicked) ops.extractCurrentAll(w, null);
+        return;
+    }
+    if (selected != 1) return;
+    const e = ts.primarySelectedEntry() orelse return;
+    if (e.is_dir or !app.archive_path.isBrowsable(e.path)) return;
+    divider(c);
+    if (button(c, "file-archive", .{ .label = L.commandBar.text(.extractAll), .key = "commandbar-extract-all-btn" }).clicked) ops.extractEntry(w, e, true, null, null, false);
 }
 
 /// The tag colors (checked when every chosen item has it) and "Clear tags".
@@ -158,9 +184,7 @@ pub fn sortItems(w: *Win, p: *ui.MenuPanel, pane: ?app.pane.PaneId) void {
 }
 
 pub fn calculateSizes(w: *Win, pane: ?app.pane.PaneId) void {
-    const ts = &w.tabs;
-    w.ex.sizes.calculate(w.ex.backend, ts.visibleEntries(ts.resolve(pane)), .{ .force = true }) catch {};
-    w.ex.ensureTick();
+    glue.actions_extra.calculateFolderSizes(w, pane);
 }
 
 /// View modes, grid sizes, compact view and the Show submenu, for `pane`.

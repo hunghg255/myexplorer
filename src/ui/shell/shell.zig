@@ -8,6 +8,7 @@ pub const command_bar = @import("command_bar.zig");
 pub const status_bar = @import("status_bar.zig");
 pub const overlays = @import("overlays.zig");
 pub const keymap = @import("keymap.zig");
+pub const shelf_panel = @import("shelf_panel.zig");
 
 test {
     _ = @import("shell_test.zig");

@@ -38,6 +38,15 @@ pub fn kindText(c: *ui.Context, e: fs.FileEntry) []const u8 {
     return c.alloc().dupe(u8, kindLabels().label(&buf, e)) catch "";
 }
 
+/// The entry's git badge, when its pane is in a repository.
+pub fn gitStatus(w: *Win, e: fs.FileEntry) ?icons.GitStatus {
+    const k = w.ex.git.badgeFor(&w.ex.prefs, e.path) orelse return null;
+    return switch (k) {
+        .none => null,
+        inline else => |x| @field(icons.GitStatus, @tagName(x)),
+    };
+}
+
 /// Size text: files their bytes; folders their computed size, "…" while
 /// computing, "—" when unknown.
 pub fn sizeText(w: *Win, c: *ui.Context, e: fs.FileEntry) []const u8 {

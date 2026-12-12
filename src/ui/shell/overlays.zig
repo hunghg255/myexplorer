@@ -73,6 +73,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     confirmDialog(w, c);
     entryDialog(w, c);
     conflictDialog(w, c);
+    @import("../dialogs/dialogs.zig").view(w, c);
 }
 
 fn toasts(w: *Win, c: *ui.Context) void {

@@ -9,6 +9,8 @@ const app = @import("../app/app.zig");
 const L = @import("../i18n/i18n.zig").L;
 const explorer_mod = @import("explorer.zig");
 const persistence = @import("persistence.zig");
+const archive_tasks = @import("archive_tasks.zig");
+const disktree_state = @import("disktree_state.zig");
 const Explorer = explorer_mod.Explorer;
 const Win = explorer_mod.Win;
 
@@ -18,12 +20,14 @@ pub const watch_ms = 400;
 
 fn busy(ex: *Explorer) ?u64 {
     if (ex.tasks.items.len > 0 or ex.deletes.items.len > 0 or ex.sizes.busy()) return fast_ms;
+    if (archive_tasks.busy(ex) or ex.git.busy()) return fast_ms;
+    if (disktree_state.busy(ex)) return 100;
     for (ex.wins.items) |w| {
         if (w.tabs.session_pending) return fast_ms;
         if (w.ui.toasts.nextDeadline() != null) return fast_ms;
         if (w.tabs.views[0].loading() or w.tabs.views[1].loading()) return 120;
     }
-    if (builtin.os.tag == .windows and ex.wins.items.len > 0) return watch_ms;
+    if (ex.wins.items.len > 0 and (builtin.os.tag == .windows or ex.git.watching())) return watch_ms;
     return null;
 }
 
@@ -44,6 +48,11 @@ pub fn tick(ex: *Explorer) void {
     var changed = false;
     changed = pollTransfers(ex, now) or changed;
     changed = pollDeletes(ex) or changed;
+    changed = archive_tasks.poll(ex) or changed;
+    changed = disktree_state.tick(ex) or changed;
+    changed = ex.git.poll() or changed;
+    changed = ex.git.takeDirty() or changed;
+    ex.git.syncWatch(ex);
     if (ex.sizes.busy()) changed = (ex.sizes.poll(ex.backend) catch false) or changed;
     for (ex.wins.items) |w| {
         if (w.ui.toasts.tick(now)) changed = true;
@@ -141,7 +150,11 @@ fn pollDeletes(ex: *Explorer) bool {
         ex.transfers.remove(done.key[0..done.key_len]);
         const failed = if (snap) |s| s.state == .failed else false;
         ex.transfers.endTask(failed, ex.now());
-        for (done.paths) |p| if (app.paths.parentDir(p)) |parent| ex.sizes.invalidateDir(parent);
+        for (done.paths) |p| if (app.paths.parentDir(p)) |parent| {
+            ex.sizes.invalidateDir(parent);
+            ex.git.invalidate(parent);
+        };
+        for (ex.wins.items) |w| for (done.paths) |p| w.disktree.removed(ex, p);
         for (ex.wins.items) |w| w.tabs.removePathsFromSelection(done.paths) catch {};
         ex.tags.clearTags(done.paths) catch {};
         if (ex.winBySerial(done.win_serial)) |w| {
@@ -176,6 +189,7 @@ fn dirChanges(ex: *Explorer) bool {
         for (keys) |k| if (std.ascii.eqlIgnoreCase(std.mem.trimEnd(u8, k, "\\/"), std.mem.trimEnd(u8, key, "\\/"))) {
             w.tabs.bumpRefreshTick(id);
             ex.sizes.invalidateDir(path);
+            ex.git.invalidate(path);
             any = true;
         };
     };

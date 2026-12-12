@@ -63,7 +63,7 @@ fn cell(w: *Win, c: *ui.Context, id: PaneId, e: fs.FileEntry, cs: Cell, item: vl
     drag.folderTarget(w, c, item.box, e);
     const fi = entry.icon(e);
     _ = c.open(.{ .width = .fill, .height = .{ .px = cs.icon + 8 }, .align_items = .center, .justify = .end }, null);
-    icons.icon(c, fi.name, .{ .size = cs.icon, .tone = fi.tone });
+    icons.withGitBadge(c, fi.name, .{ .size = cs.icon, .tone = fi.tone }, entry.gitStatus(w, e));
     c.end();
     if (entry.renameField(w, c, id, e, .fill, true)) return;
     _ = c.open(.{ .direction = .row, .width = .fill, .gap = 4, .justify = .center, .align_items = .start }, null);

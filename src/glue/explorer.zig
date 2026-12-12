@@ -10,6 +10,10 @@ const fs = @import("../core/fs/fs.zig");
 const drives = @import("../platform/win32/drives.zig");
 const tz = @import("../platform/win32/tz.zig");
 const jobs = @import("../core/jobs.zig");
+const archive = @import("../core/archive/archive.zig");
+const disktree = @import("../core/disktree/disktree.zig");
+const git_state = @import("git_state.zig");
+const archive_ops = @import("archive_ops.zig");
 const FsBackend = @import("backend_fs.zig").FsBackend;
 const window = @import("window.zig");
 const persistence = @import("persistence.zig");
@@ -35,6 +39,12 @@ pub const Hooks = struct {
     copy_text: ?*const fn (ctx: ?*anyopaque, text: []const u8) void = null,
     /// Quits the app (Ctrl+W on the last tab of the last window does not).
     quit: ?*const fn (ctx: ?*anyopaque) void = null,
+    /// Opens the system's own properties sheet of `path` (Windows); false
+    /// when there is none (the "more…" button of the Properties dialog).
+    show_system_properties: ?*const fn (ctx: ?*anyopaque, path: []const u8) bool = null,
+    /// Asks for a folder (a native folder picker), starting at `start`;
+    /// the answer owned by `gpa`, null when cancelled or unavailable.
+    pick_folder: ?*const fn (ctx: ?*anyopaque, gpa: Allocator, start: []const u8, title: []const u8) ?[]u8 = null,
 };
 
 pub const Options = struct {
@@ -43,6 +53,8 @@ pub const Options = struct {
     /// Where settings are saved; null keeps nothing (tests).
     config_dir: ?[]const u8 = null,
     hooks: Hooks = .{},
+    /// Probe git at startup (tests that do not want a `git` process: false).
+    git: bool = true,
 };
 
 /// A transfer job and the window that started it.
@@ -67,6 +79,14 @@ pub const Explorer = struct {
     clipboard: app.transfers.Clipboard,
     registry: app.windows.Registry,
     recent_external: app.drag_drop.RecentExternal,
+    /// Archive browsing (index cache) and compress / extract jobs.
+    archives: archive.Archives,
+    passwords: app.archive_passwords.ArchivePasswords,
+    archive_tasks: std.ArrayList(archive_ops.Task) = .empty,
+    /// Git badges, branch pills and repository watching (git_state.zig).
+    git: git_state.GitState,
+    /// DiskTree scans (one per disktree:// tab session).
+    disktree: disktree.DiskTree,
     config_dir: ?Io.Dir = null,
     wins: std.ArrayList(*Win) = .empty,
     tasks: std.ArrayList(TaskSlot) = .empty,
@@ -111,11 +131,16 @@ pub const Explorer = struct {
             .clipboard = .init(gpa),
             .registry = try .init(gpa),
             .recent_external = .init(gpa),
+            .archives = .init(gpa, io),
+            .passwords = .init(gpa),
+            .git = .init(gpa),
+            .disktree = try .init(gpa, io),
             .hooks = o.hooks,
             .tz_min = tz.offsetMinutes(),
         };
         if (o.config_dir) |d| ex.config_dir = Io.Dir.cwd().openDir(io, d, .{}) catch null;
         persistence.load(ex);
+        if (o.git) ex.git.start(ex);
         return ex;
     }
 
@@ -136,6 +161,11 @@ pub const Explorer = struct {
             app.strings.freeSlices(gpa, d.paths);
         }
         ex.deletes.deinit(gpa);
+        archive_ops.deinitTasks(ex);
+        ex.archives.deinit();
+        ex.passwords.deinit();
+        ex.git.deinit();
+        ex.disktree.deinit();
         ex.sizes.deinit(ex.backend);
         ex.prefs.deinit();
         ex.layouts.deinit();

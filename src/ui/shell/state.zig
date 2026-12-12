@@ -100,6 +100,32 @@ pub const Drag = struct {
     icon: []const u8 = "file",
 };
 
+/// The disk tree view's widgets.
+pub const DiskTreeUi = struct {
+    filter: ui.TextBuffer = .{},
+    filter_focus: bool = false,
+    menu: ui.Menu = .{},
+    /// The path the context menu is for.
+    menu_path: [1024]u8 = undefined,
+    menu_path_len: usize = 0,
+    menu_is_dir: bool = false,
+    metric_select: ui.SelectState = .{},
+    sort_select: ui.SelectState = .{},
+    depth_select: ui.SelectState = .{},
+    list: vlist.State = .{},
+
+    pub fn menuPath(d: *const DiskTreeUi) []const u8 {
+        return d.menu_path[0..d.menu_path_len];
+    }
+
+    pub fn setMenuPath(d: *DiskTreeUi, path: []const u8, is_dir: bool) void {
+        const n = @min(path.len, d.menu_path.len);
+        @memcpy(d.menu_path[0..n], path[0..n]);
+        d.menu_path_len = n;
+        d.menu_is_dir = is_dir;
+    }
+};
+
 pub const ViewState = struct {
     gpa: Allocator,
     strip: tab_strip.State = .{},
@@ -135,6 +161,11 @@ pub const ViewState = struct {
     targets: std.ArrayList(Target) = .empty,
     target_arena: std.heap.ArenaAllocator,
     hover_target: ?usize = null,
+    /// Archive, batch rename and properties dialogs.
+    dlg: @import("../dialogs/state.zig").DialogState = .{},
+    /// The shelf panel and the disk tree view.
+    shelf_menu: ui.Menu = .{},
+    disktree: DiskTreeUi = .{},
 
     pub const Target = app.drag_drop.Target;
 

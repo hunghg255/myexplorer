@@ -8,6 +8,7 @@ const app = @import("../app/app.zig");
 const fs = @import("../core/fs/fs.zig");
 const L = @import("../i18n/i18n.zig").L;
 const window = @import("window.zig");
+const archive_ops = @import("archive_ops.zig");
 const Win = window.Win;
 const Allocator = std.mem.Allocator;
 const PaneId = app.pane.PaneId;
@@ -28,6 +29,10 @@ fn toastText(w: *Win, msg: []const u8, tone: app.toasts.Tone) void {
 pub fn openEntry(w: *Win, e: FileEntry, pane: ?PaneId) void {
     if (e.is_dir) {
         w.tabs.navigate(e.path, pane, .{}) catch {};
+    } else if (app.paths.isArchiveView(e.path)) {
+        archive_ops.openInner(w, e.path);
+    } else if (app.archive_path.isBrowsable(e.path) and !app.archive_path.is3mf(e.path)) {
+        archive_ops.browse(w, e.path, false, pane);
     } else if (!w.ex.openPath(e.path)) {
         toastErr(w, error.OpenFailed, e.name);
     }
@@ -116,6 +121,7 @@ fn finishPending(w: *Win) void {
 pub fn answerConflict(w: *Win, choice: app.ui_state.ConflictChoice, apply_all: bool) void {
     w.ui.resolveConflict(choice, apply_all);
     const ans = w.ui.takeConflictAnswer() orelse return;
+    if (archive_ops.answerConflict(w, ans)) return;
     const p = &(w.pending orelse return);
     step(w, p.planner.answer(ans));
 }
@@ -150,7 +156,11 @@ fn launch(w: *Win, kind: fs.TransferKind, plan: []const fs.TransferPlanItem, des
 
 pub fn cancelTransfer(w: *Win, key: []const u8) void {
     const a = w.ex.transfers.markCancelling(key) orelse return;
-    if (a.kind == .delete) w.ex.backend.cancelDelete(a.job_id) else w.ex.backend.cancelTransfer(a.job_id);
+    switch (a.kind) {
+        .delete, .trash => w.ex.backend.cancelDelete(a.job_id),
+        .compress, .extract => w.ex.archives.cancel(@intCast(a.job_id)),
+        .copy, .move => w.ex.backend.cancelTransfer(a.job_id),
+    }
 }
 
 pub fn togglePauseTransfer(w: *Win, key: []const u8) void {
@@ -186,6 +196,7 @@ pub fn commitRename(w: *Win) void {
     const new_path = w.ex.backend.renameEntry(gpa, r.entry.path, r.new_name) catch |e| return toastErr(w, e, r.entry.name);
     defer gpa.free(new_path);
     w.ex.history.push(.rename, &.{.{ .from = r.entry.path, .to = new_path }}) catch {};
+    if (app.paths.parentDir(new_path)) |d| w.ex.git.invalidate(d);
     w.ex.tags.migrateMoved(&.{.{ .from = r.entry.path, .to = new_path }}) catch {};
     const pane = w.tabs.activePane();
     w.tabs.selectOnly(new_path, pane) catch {};
@@ -226,13 +237,13 @@ pub fn createEntry(w: *Win, name_raw: []const u8, folder: bool) bool {
     w.tabs.selectOnly(p, null) catch {};
     w.tabs.selection_scroll_seq +%= 1;
     w.ex.sizes.invalidateDir(dir);
+    w.ex.git.invalidate(dir);
     w.ex.refreshAll();
     return true;
 }
 
 /// Delete / Shift+Delete: asks before deleting for good.
 pub fn requestDelete(w: *Win) void {
-    var nb: [24]u8 = undefined;
     const gpa = w.ex.gpa;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -245,10 +256,8 @@ pub fn requestDelete(w: *Win) void {
         owned[n] = gpa.dupe(u8, s) catch break;
         n += 1;
     }
-    const names = if (sel.len == 1)
-        L.actions.alloc(gpa, .deletePermOneTitle, .{ .name = app.paths.folderTitle(sel[0]) })
-    else
-        L.actions.alloc(gpa, .deletePermManyTitle, .{ .count = num(&nb, sel.len) });
+    // The dialog's title is formatted from this name (one item) or the count.
+    const names = gpa.dupe(u8, if (sel.len == 1) app.paths.folderTitle(sel[0]) else "");
     const title = names catch {
         app.strings.freeSlices(gpa, owned[0..n]);
         gpa.free(owned);
@@ -265,6 +274,7 @@ pub fn confirmDelete(w: *Win) void {
     const ex = w.ex;
     w.confirm = null;
     defer ex.gpa.free(c.names);
+    ex.git.unwatchUnder(c.paths);
     const job = ex.backend.startDelete(c.paths) catch |e| {
         app.strings.freeSlices(ex.gpa, c.paths);
         return toastErr(w, e, "");
@@ -406,7 +416,8 @@ pub fn dropInto(w: *Win, sources: []const []const u8, dest: []const u8, copy: bo
     const gpa = w.ex.gpa;
     const plan = app.transfer_flow.planDrop(gpa, sources, dest) catch return;
     switch (plan) {
-        .none, .extract => {},
+        .none => {},
+        .extract => archive_ops.extractSelected(w, sources, dest, null),
         .transfer => |list| {
             defer gpa.free(list);
             startTransfer(w, if (copy) .copy else .move, list, dest, false);
