@@ -8,14 +8,19 @@ const app = @import("../../app/app.zig");
 const glue = @import("../../glue/glue.zig");
 const Win = glue.Win;
 const actions = glue.actions;
+const trash_view = @import("../trash/trash.zig");
+const files_menu = @import("../files/shell_menu.zig");
 
 fn sc(c: *ui.Context, key: u21, mods: struct { cmd: bool = false, alt: bool = false, shift: bool = false }) bool {
     return c.shortcut(.{ .key = key, .cmd = mods.cmd, .alt = mods.alt, .shift = mods.shift });
 }
 
-/// A modal (dialog, conflict, confirm) is open: only it takes keys.
+/// A modal (dialog, conflict, confirm, Quick Look, the launcher) is open:
+/// only it takes keys.
 fn modal(w: *Win) bool {
-    return w.confirm != null or w.ui.dialog != null or w.ui.conflict != null or w.ui.properties != null;
+    if (w.ex.services) |s| if (s.search.launcher.open and !w.ex.prefs.floating_launcher) return true;
+    return w.confirm != null or w.ui.dialog != null or w.ui.conflict != null or w.ui.properties != null or
+        w.ui.quick_look != null or w.recycle_fallback != null or w.trash.confirm != .none;
 }
 
 pub fn handle(w: *Win, c: *ui.Context) void {
@@ -34,6 +39,10 @@ pub fn handle(w: *Win, c: *ui.Context) void {
         return;
     }
     // Window level.
+    if (sc(c, ' ', .{ .alt = true })) {
+        if (ex.services) |s| s.toggleLauncher(w);
+        return;
+    }
     if (sc(c, S.left, .{ .alt = true })) return ts.goBack(null) catch {};
     if (sc(c, S.right, .{ .alt = true })) return ts.goForward(null) catch {};
     if (sc(c, S.up, .{ .alt = true })) return ts.goUp(null) catch {};
@@ -63,9 +72,15 @@ pub fn handle(w: *Win, c: *ui.Context) void {
     }
     if (sc(c, ',', .{ .cmd = true })) return ts.openSettings() catch {};
     if (sc(c, 'p', .{ .alt = true, .shift = true })) return ts.toggleDualPane() catch {};
+    if (app.paths.isTrashView(ts.currentPath())) return trash_view.keys(w, c);
     if (c.input.key == .escape) return escape(w, c);
     // Not while editing text or renaming.
     if (c.text_had_keys or ts.editing_path or w.ui.inline_rename != null) return;
+    if (sc(c, '`', .{ .cmd = true })) {
+        const dir = ts.currentPath();
+        if (!app.paths.isNonDirectoryPath(dir)) glue.shell_actions.openInTerminal(w, dir);
+        return;
+    }
     if (c.input.key == .f2) {
         c.input.key = null;
         c.changed = true;
@@ -80,12 +95,25 @@ pub fn handle(w: *Win, c: *ui.Context) void {
     if (sc(c, 'z', .{ .cmd = true, .shift = true }) or sc(c, 'y', .{ .cmd = true })) return actions.undoRedo(w, .redo);
     if (sc(c, 'z', .{ .cmd = true })) return actions.undoRedo(w, .undo);
     if (sc(c, 'a', .{ .cmd = true })) return ts.selectAll() catch {};
-    if (sc(c, S.delete, .{ .shift = true }) or (c.input.key == .delete)) {
+    if (sc(c, S.delete, .{ .shift = true })) return glue.trash_ops.deleteSelection(w, true);
+    if (c.input.key == .delete) {
         c.input.key = null;
         c.changed = true;
-        return actions.requestDelete(w);
+        return glue.trash_ops.deleteSelection(w, false);
     }
     if (!canNavigateFileList(w)) return;
+    if (c.input.key == .f10 and c.input.shift) {
+        c.input.key = null;
+        c.changed = true;
+        return nativeMenu(w, c);
+    }
+    if (sc(c, ' ', .{}) or std.mem.eql(u8, c.input.chars, " ")) {
+        c.input.chars = "";
+        c.changed = true;
+        const e = ts.primarySelectedEntry() orelse return;
+        if (app.ui_state.quickLookDisabled(e)) return;
+        return w.ui.toggleQuickLook(e) catch {};
+    }
     if (c.input.key == .backspace) {
         c.input.key = null;
         c.changed = true;
@@ -98,6 +126,15 @@ pub fn handle(w: *Win, c: *ui.Context) void {
         ts.requestPaneFocus();
         return;
     }
+}
+
+/// Shift+F10: the native Windows menu of the selection, else of the folder.
+fn nativeMenu(w: *Win, c: *ui.Context) void {
+    const ts = &w.tabs;
+    const sel = ts.currentPane().selected.items;
+    if (sel.len > 0) return files_menu.native(w, sel, false);
+    _ = c;
+    files_menu.native(w, &.{ts.currentPath()}, true);
 }
 
 pub fn canNavigateFileList(w: *Win) bool {

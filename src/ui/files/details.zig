@@ -14,6 +14,7 @@ const vlist = @import("../widgets/virtual_list.zig");
 const marquee = @import("../widgets/marquee.zig");
 const columns_header = @import("../widgets/columns_header.zig");
 const entry = @import("entry.zig");
+const sys_icon = @import("sys_icon.zig");
 const select = @import("select.zig");
 const drag = @import("drag.zig");
 const L = @import("../../i18n/i18n.zig").L;
@@ -114,13 +115,12 @@ fn row(w: *Win, c: *ui.Context, id: PaneId, e: fs.FileEntry, hc: []const columns
     const prefs = &w.ex.prefs;
     if (entry.faded(w, e)) c.node(item.box).style.opacity = theme.metrics(c).faded;
     drag.folderTarget(w, c, item.box, e);
-    const fi = entry.icon(e);
     const st: ui.TextStyle = .{ .size = theme.fontSize(c, 13) };
     for (cols, hc) |col, h| switch (col) {
         .name => {
             // The row's gap (8) between cells comes off each cell.
             _ = c.open(.{ .direction = .row, .width = .{ .px = h.width - 16 }, .gap = 8, .align_items = .center }, null);
-            icons.withGitBadge(c, fi.name, .{ .size = theme.metrics(c).file_icon, .tone = fi.tone, .frame = 16 }, entry.gitStatus(w, e));
+            sys_icon.draw(w, c, e, .{ .size = theme.metrics(c).file_icon, .frame = 16, .git = entry.gitStatus(w, e) });
             if (!entry.renameField(w, c, id, e, .fill, false)) {
                 const tags = entry.tagColors(w, c, e.path);
                 const tag_w: f32 = if (tags.len > 0) @as(f32, @floatFromInt(tags.len)) * 10 + 4 else 0;

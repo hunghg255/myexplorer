@@ -11,6 +11,7 @@ const icons = @import("../icons.zig");
 const feedback = @import("../widgets/feedback.zig");
 const fs = @import("../../core/fs/fs.zig");
 const L = @import("../../i18n/i18n.zig").L;
+const quicklook = @import("../quicklook/quicklook.zig");
 const Win = glue.Win;
 const actions = glue.actions;
 
@@ -70,7 +71,9 @@ pub fn banner(w: *Win, c: *ui.Context) void {
 
 pub fn view(w: *Win, c: *ui.Context) void {
     toasts(w, c);
+    quickLook(w, c);
     confirmDialog(w, c);
+    recycleFallback(w, c);
     entryDialog(w, c);
     conflictDialog(w, c);
     @import("../dialogs/dialogs.zig").view(w, c);
@@ -125,6 +128,56 @@ fn confirmDialog(w: *Win, c: *ui.Context) void {
     } else if (cancel or !v.confirm_dlg.open) {
         v.confirm_dlg.close();
         w.clearConfirm();
+    }
+}
+
+/// The bin refused a recycle (too large, no bin on the drive): delete for
+/// good instead? (VeloFiles' recycle fallback alert.)
+fn recycleFallback(w: *Win, c: *ui.Context) void {
+    const dlg = &w.view.trash.fallback_dlg;
+    const prompt = if (w.recycle_fallback) |*p| p else {
+        dlg.open = false;
+        return;
+    };
+    if (!dlg.open and !dlg.shown) dlg.show();
+    const d = ui.dialog(c, dlg, .{ .width = .{ .px = 440 } }) orelse return glue.trash_ops.answerFallback(w, false);
+    const text = glue.trash_ops.fallbackText(c, prompt);
+    dialogTitle(c, "alert-circle", .warning, text.title);
+    ui.text(c, text.desc, .{ .size = theme.fontSize(c, 13), .color = c.theme.muted, .wrap = true });
+    _ = c.open(.{ .direction = .row, .width = .fill, .justify = .end, .gap = 8, .padding = .{ .top = 8 } }, null);
+    const cancel = ui.button(c, L.common.text(.cancel), .{ .size = 13 }).clicked;
+    const ok = ui.button(c, L.common.text(.deletePermanently), .{ .size = 13, .variant = .danger }).clicked;
+    c.end();
+    d.end();
+    if (ok or cancel or !dlg.open) {
+        dlg.close();
+        glue.trash_ops.answerFallback(w, ok);
+    }
+}
+
+/// The Quick Look modal of `w.ui.quick_look` (Space).
+fn quickLook(w: *Win, c: *ui.Context) void {
+    const e = w.ui.quick_look orelse {
+        if (w.ql.path != null) w.ql.clear();
+        return;
+    };
+    const visible = w.tabs.visibleEntries(null);
+    const r = quicklook.view(c, &w.ql, .{ .entry = e, .can_step = visible.len > 1, .tz_min = w.ex.tz_min });
+    if (r.step != 0) {
+        if (w.ui.stepQuickLook(visible, r.step) catch null) |next| w.tabs.setSelection(&.{next.path}, null, next.path, next.path) catch {};
+    } else if (r.open_external) {
+        // The entry's strings belong to the Quick Look state: open first.
+        actions.openEntry(w, e, w.tabs.activePane());
+        w.ui.closeQuickLook();
+        w.ql.clear();
+    } else if (r.open_with) {
+        glue.shell_actions.run(w, .open_with, e.path);
+    } else if (r.unlock_archive) {
+        if (app.archive_path.parse(c.alloc(), e.path) catch null) |p| glue.archive_ops.unlock(w, p.archive, false);
+        w.ql.clear();
+    } else if (r.close) {
+        w.ui.closeQuickLook();
+        w.ql.clear();
     }
 }
 

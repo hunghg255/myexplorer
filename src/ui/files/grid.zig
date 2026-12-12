@@ -12,6 +12,7 @@ const vlist = @import("../widgets/virtual_list.zig");
 const common = @import("../widgets/common.zig");
 const marquee = @import("../widgets/marquee.zig");
 const entry = @import("entry.zig");
+const sys_icon = @import("sys_icon.zig");
 const select = @import("select.zig");
 const drag = @import("drag.zig");
 const Win = glue.Win;
@@ -61,9 +62,11 @@ pub fn view(w: *Win, c: *ui.Context, id: PaneId) void {
 fn cell(w: *Win, c: *ui.Context, id: PaneId, e: fs.FileEntry, cs: Cell, item: vlist.Item) void {
     if (entry.faded(w, e)) c.node(item.box).style.opacity = theme.metrics(c).faded;
     drag.folderTarget(w, c, item.box, e);
-    const fi = entry.icon(e);
-    _ = c.open(.{ .width = .fill, .height = .{ .px = cs.icon + 8 }, .align_items = .center, .justify = .end }, null);
-    icons.withGitBadge(c, fi.name, .{ .size = cs.icon, .tone = fi.tone }, entry.gitStatus(w, e));
+    // xl and lg cells show pictures' thumbnails (VeloFiles: thumb h 160 / 112).
+    const thumb: ?u32 = if (!sys_icon.systemFor(w, e)) null else if (cs.icon >= 104) 256 else if (cs.icon >= 72) 192 else null;
+    const box_h: f32 = if (cs.icon >= 104) 160 else if (cs.icon >= 72) 112 else cs.icon + 8;
+    _ = c.open(.{ .width = .fill, .height = .{ .px = if (thumb != null) box_h else cs.icon + 8 }, .align_items = .center, .justify = .end }, null);
+    sys_icon.draw(w, c, e, .{ .size = cs.icon, .git = entry.gitStatus(w, e), .thumbnail = thumb, .thumb_box = .{ .w = cs.width - 16, .h = box_h } });
     c.end();
     if (entry.renameField(w, c, id, e, .fill, true)) return;
     _ = c.open(.{ .direction = .row, .width = .fill, .gap = 4, .justify = .center, .align_items = .start }, null);

@@ -7,7 +7,7 @@ const std = @import("std");
 const persist = @import("persist.zig");
 const Allocator = std.mem.Allocator;
 
-pub const repo_url = "https://github.com/shixiaozhong/VeloFiles";
+pub const repo_url = "https://github.com/hunghg255/myexplorer";
 pub const startup_delay_ms = 4_000;
 pub const startup_retry_delays_ms = [_]i64{ 30_000, 120_000 };
 pub const periodic_interval_ms: i64 = 6 * 60 * 60 * 1000;

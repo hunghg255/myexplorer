@@ -100,7 +100,7 @@ fn categoryPills(c: *ui.Context, s: *Session) void {
             const on = s.category == cat;
             const col = root.categoryColor(c, cat);
             c.next_key_int = i;
-            const box = c.open(.{ .direction = .row, .height = .{ .px = 22 }, .padding = .xy(8, 0), .gap = 5, .align_items = .center, .radius = 11, .control = true, .background = if (on) col.alpha(0.18) else null, .border = if (on) col else th.border }, "disktree-pill");
+            const box = c.open(.{ .direction = .row, .height = .{ .px = 22 }, .padding = .xy(8, 0), .gap = 5, .align_items = .center, .radius = 11, .control = true, .background = if (on) col.alpha(0.18) else null, .border = if (on) col else th.border }, null);
             const it = c.interact(box, .{ .focusable = true, .keys = true });
             icons.dot(c, col, 7);
             ui.text(c, catLabel(cat), .{ .size = theme.fontSize(c, 11), .color = if (on) th.text else th.muted });
@@ -138,7 +138,7 @@ fn row(w: *Win, c: *ui.Context, s: *Session, i: usize, r: Row) void {
     const th = c.theme;
     const tk = theme.tokens(c);
     c.next_key_int = i;
-    const box = c.open(.{ .direction = .row, .width = .fill, .padding = .xy(6, 4), .gap = 8, .align_items = .center, .radius = 4, .control = true }, "disktree-row");
+    const box = c.open(.{ .direction = .row, .width = .fill, .padding = .xy(6, 4), .gap = 8, .align_items = .center, .radius = 4, .control = true }, null);
     const it = c.interact(box, .{ .focusable = true, .keys = true });
     if (it.hovered) c.node(box).style.background = tk.hover;
     const col = root.categoryColor(c, if (r.is_dir) .folder else r.category);

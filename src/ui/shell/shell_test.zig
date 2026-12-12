@@ -125,14 +125,31 @@ test "copy, paste and delete with the keyboard" {
     tr.settle(0.3);
     try t.expect(tr.hasText("beta.txt"));
 
+    // Delete: to the Recycle Bin (the fake one), no question asked.
     try tr.clickText("beta.txt");
     tr.key(.delete);
+    tr.settle(0.3);
+    try t.expect(f.w.confirm == null);
+    try f.settle();
+    tr.settle(0.3);
+    try t.expect(!tr.hasText("beta.txt"));
+    try t.expectEqual(@as(usize, 1), f.os.originals.count());
+
+    // Shift+Delete: for good, after the confirm.
+    try t.expect(actions.createEntry(f.w, "gamma.txt", false));
+    try f.settle();
+    tr.settle(0.3);
+    f.w.tabs.clearSelection(null);
+    tr.settle(0.1);
+    try tr.clickText("gamma.txt");
+    try t.expect(tr.shortcut(.{ .key = ui.Shortcut.delete, .shift = true }));
     tr.settle(0.3);
     try t.expect(f.w.confirm != null);
     actions.confirmDelete(f.w);
     try f.settle();
     tr.settle(0.3);
-    try t.expect(!tr.hasText("beta.txt"));
+    try t.expect(!tr.hasText("gamma.txt"));
+    try t.expectEqual(@as(usize, 1), f.os.originals.count());
 }
 
 test "sorting by a header and switching view modes" {

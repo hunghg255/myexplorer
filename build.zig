@@ -34,6 +34,13 @@ pub fn build(b: *std.Build) void {
         },
     });
     root.addOptions("build_options", options);
+    const updater_mod = b.createModule(.{
+        .root_source_file = dep.path("plugins/updater/src/updater.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{ .{ .name = "myzig", .module = myzig }, .{ .name = "mainthread", .module = mainthread } },
+    });
+    root.addImport("updater", updater_mod);
     if (win32_res) |res| if (is_windows) root.addObjectFile(.{ .cwd_relative = res });
 
     const exe = b.addExecutable(.{ .name = "myexplorer", .root_module = root });

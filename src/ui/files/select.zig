@@ -10,6 +10,7 @@ const fs = @import("../../core/fs/fs.zig");
 const vlist = @import("../widgets/virtual_list.zig");
 const marquee = @import("../widgets/marquee.zig");
 const PaneUi = @import("../shell/state.zig").PaneUi;
+const shell_menu = @import("shell_menu.zig");
 const Win = glue.Win;
 const PaneId = app.pane.PaneId;
 
@@ -92,6 +93,17 @@ pub fn handle(w: *Win, c: *ui.Context, id: PaneId, r: *vlist.Result, with_marque
         return;
     };
     if (r.pressed) |i| if (i < list.len and !c.input.shift and !c.input.adding()) beginDrag(w, c, id, i);
+    // Shift+right-click: the native Windows menu (VeloFiles' useShellMenu).
+    if ((r.menu != null or r.blank_menu) and c.input.shift) {
+        p.entry_menu.close();
+        p.blank_menu.close();
+        if (r.menu != null) {
+            var paths: std.ArrayList([]const u8) = .empty;
+            for (chosen(w, c, id)) |e| paths.append(c.alloc(), e.path) catch {};
+            if (paths.items.len > 0) shell_menu.native(w, paths.items, false);
+        } else shell_menu.native(w, &.{ts.paneState(id).path}, true);
+        return;
+    }
     if (r.menu) |_| {
         p.blank_menu.close();
         p.entry_menu.openAt(r.menu_at);

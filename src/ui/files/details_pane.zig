@@ -1,6 +1,7 @@
 //! Details pane (right): the chosen entry's facts (kind, size, modified,
 //! path), the count and size of several, or the folder's contents.
 const std = @import("std");
+const quicklook = @import("../quicklook/quicklook.zig");
 const myzig = @import("myzig");
 const ui = myzig.ui;
 const app = @import("../../app/app.zig");
@@ -63,10 +64,15 @@ pub fn view(w: *Win, c: *ui.Context) void {
 }
 
 fn one(w: *Win, c: *ui.Context, e: fs.FileEntry) void {
-    const fi = entry.icon(e);
-    _ = c.open(.{ .width = .fill, .height = .{ .px = 120 }, .align_items = .center, .justify = .center, .radius = 10, .background = c.theme.surface }, null);
-    icons.icon(c, fi.name, .{ .size = 64, .tone = fi.tone });
-    c.end();
+    if (!e.is_dir) {
+        // A preview of the file (Quick Look's panel), above its facts.
+        quicklook.panel(c, &w.ql_panel, e);
+    } else {
+        const fi = entry.icon(e);
+        _ = c.open(.{ .width = .fill, .height = .{ .px = 120 }, .align_items = .center, .justify = .center, .radius = 10, .background = c.theme.surface }, null);
+        icons.icon(c, fi.name, .{ .size = 64, .tone = fi.tone });
+        c.end();
+    }
     ui.text(c, e.name, .{ .size = theme.fontSize(c, 15), .weight = .semibold, .wrap = true });
     fact(c, L.common.text(.type), entry.kindText(c, e));
     fact(c, L.common.text(.size), entry.sizeText(w, c, e));

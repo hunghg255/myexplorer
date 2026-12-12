@@ -10,6 +10,11 @@ const ViewState = @import("../ui/shell/state.zig").ViewState;
 const explorer_mod = @import("explorer.zig");
 const archive_ops = @import("archive_ops.zig");
 const disktree_state = @import("disktree_state.zig");
+const trash_ops = @import("trash_ops.zig");
+const trash_bin = @import("trash_bin.zig");
+const shell_menu = @import("shell_menu.zig");
+const name_order = @import("name_order.zig");
+const quicklook = @import("../ui/quicklook/quicklook.zig");
 const Explorer = explorer_mod.Explorer;
 const Allocator = std.mem.Allocator;
 const PaneId = app.pane.PaneId;
@@ -53,6 +58,18 @@ pub const Win = struct {
     disktree: disktree_state.Sessions = .{},
     /// The Properties dialog's data (props.zig).
     props: ?*@import("props.zig").Props = null,
+    /// The bin refused a recycle: the alert offering a permanent delete.
+    recycle_fallback: ?trash_ops.FallbackPrompt = null,
+    /// The Recycle Bin view's filter, sort, selection and confirms.
+    trash: trash_bin.View,
+    /// The shell's rows of the open context menu.
+    shell_menu: shell_menu.Menu,
+    /// Each pane's OS name order (Windows collation), from its listing job.
+    names: [2]name_order.Ranks,
+    /// Quick Look's modal and the details pane's preview (their address
+    /// must not change: `Win` is heap-allocated and never moves).
+    ql: quicklook.State,
+    ql_panel: quicklook.State,
 
     pub fn init(w: *Win, ex: *Explorer, spec: *app.windows.Spec) !void {
         const gpa = ex.gpa;
@@ -72,7 +89,7 @@ pub const Win = struct {
             tabs.closeTab(first) catch {};
             tabs.closed.clearRetainingCapacity();
         }
-        w.* = .{ .ex = ex, .serial = ex.next_serial, .id = id, .tabs = tabs, .ui = .init(gpa), .view = .init(gpa) };
+        w.* = .{ .ex = ex, .serial = ex.next_serial, .id = id, .tabs = tabs, .ui = .init(gpa), .view = .init(gpa), .trash = .init(gpa), .shell_menu = .init(gpa), .names = .{ .init(gpa), .init(gpa) }, .ql = .init(gpa, ex.io), .ql_panel = .initPanel(gpa, ex.io) };
         ex.next_serial += 1;
     }
 
@@ -82,6 +99,13 @@ pub const Win = struct {
         w.disktree.deinit(w.ex);
         @import("props.zig").close(w);
         w.clearConfirm();
+        if (w.recycle_fallback) |*f| f.deinit(gpa);
+        w.trash.deinit();
+        w.shell_menu.deinit(w.ex);
+        for (&w.names) |*n| n.deinit();
+        // The pictures' atlas goes with the window's context.
+        w.ql.deinit();
+        w.ql_panel.deinit();
         if (w.pending) |*p| p.planner.deinit();
         w.view.deinit();
         w.ui.deinit();
@@ -122,6 +146,7 @@ pub const Win = struct {
         }
         w.syncWatch();
         w.disktree.sync(w);
+        if (app.paths.isTrashView(w.tabs.currentPath())) trash_bin.sync(w.ex);
     }
 
     fn syncLoad(w: *Win, id: PaneId) void {
@@ -169,6 +194,7 @@ pub const Win = struct {
             .sort_dir = lay.sort_dir,
             .group_by = lay.group_by,
             .folder_size = .{ .ctx = w.ex, .get = sizeOf },
+            .names = w.names[i].order(),
             .now_ms = w.ex.now(),
             .tz_min = w.ex.tz_min,
         }) catch {};
@@ -246,6 +272,8 @@ const LoadJob = struct {
     tagged: []const []const u8,
     archive_password: ?[]const u8 = null,
     result: anyerror!fs.Listing = error.Cancelled,
+    /// The OS name order of the listing's names (Windows), in `arena`.
+    ranks: ?[]u32 = null,
 
     fn start(w: *Win, id: PaneId, key: app.listing.Key, path: []const u8) !void {
         const ex = w.ex;
@@ -279,6 +307,7 @@ const LoadJob = struct {
             return;
         }
         j.result = app.listing.load(j.ex.gpa, j.ex.backend, j.path, j.show_hidden, j.wsl, j.tagged);
+        j.ranks = name_order.rank(j.ex.os, j.arena.allocator(), j.result);
     }
 
     fn done(jb: *jobs.Job) void {
@@ -299,6 +328,8 @@ const LoadJob = struct {
         if (app.paths.isArchiveView(j.path)) {
             if (j.result) |_| archive_ops.listingLoaded(w, j.path) else |e| archive_ops.listingFailed(w, j.path, @errorName(e));
         }
+        const fresh = if (w.pv(j.pane).key) |k| k.eql(j.key) else false;
+        if (fresh) if (j.result) |l| w.names[i].set(l.entries, j.ranks) else |_| {};
         w.pv(j.pane).apply(ex.gpa, j.key, j.result);
         w.listing_gen[i] +%= 1;
         // The window may have moved on: `apply` dropped a stale result.

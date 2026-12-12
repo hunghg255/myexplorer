@@ -33,10 +33,21 @@ pub fn openEntry(w: *Win, e: FileEntry, pane: ?PaneId) void {
         archive_ops.openInner(w, e.path);
     } else if (app.archive_path.isBrowsable(e.path) and !app.archive_path.is3mf(e.path)) {
         archive_ops.browse(w, e.path, false, pane);
-    } else if (!w.ex.openPath(e.path)) {
+    } else if (!openFile(w, e.path)) {
         toastErr(w, error.OpenFailed, e.name);
     }
     w.ex.redraw();
+}
+
+/// A file in its default app: the shell (openExternal), else the hook.
+fn openFile(w: *Win, path: []const u8) bool {
+    const ex = w.ex;
+    var arena: std.heap.ArenaAllocator = .init(ex.gpa);
+    defer arena.deinit();
+    if (ex.os.launch(ex.os.ctx, arena.allocator(), ex.io, .open, path)) |r| {
+        if (r == .ok) return true;
+    } else |_| {}
+    return ex.openPath(path);
 }
 
 pub fn openPrimary(w: *Win, pane: ?PaneId) void {
@@ -58,6 +69,7 @@ pub fn setClipboard(w: *Win, mode: app.transfers.ClipMode) void {
     var arena: std.heap.ArenaAllocator = .init(w.ex.gpa);
     defer arena.deinit();
     const sel = w.selectedPaths(arena.allocator()) catch return;
+    @import("shell_actions.zig").writeClipboard(w.ex, mode, sel);
     const n = w.ex.clipboard.set(mode, sel) catch return;
     if (n == 0) return;
     const gpa = w.ex.gpa;
@@ -69,13 +81,12 @@ pub fn setClipboard(w: *Win, mode: app.transfers.ClipMode) void {
     toastText(w, msg, .info);
 }
 
-/// Ctrl+V: pastes the clipboard into the active pane's folder.
+/// Ctrl+V: pastes the clipboard (else the OS clipboard's files) into the
+/// active pane's folder.
 pub fn paste(w: *Win) void {
-    const clip = &w.ex.clipboard;
-    if (!clip.hasInternal()) return;
     const dest = w.tabs.currentPath();
-    const kind: fs.TransferKind = if (clip.mode == .cut) .move else .copy;
-    startTransfer(w, kind, clip.paths.items, dest, clip.mode == .cut);
+    if (app.paths.isNonDirectoryPath(dest)) return;
+    @import("shell_actions.zig").pasteInto(w, dest);
 }
 
 /// Copy or move `sources` into `dest`, asking about name conflicts first.

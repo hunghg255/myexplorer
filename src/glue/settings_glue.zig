@@ -16,7 +16,7 @@ const SettingsView = @import("../ui/settings/state.zig").State;
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-pub const app_id = "dev.myexplorer.app";
+pub const app_id = "io.github.hunghg255.myexplorer";
 /// The family of the bundled font (assets/fonts).
 pub const bundled_family = "Noto Sans SC";
 

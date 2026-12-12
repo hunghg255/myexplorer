@@ -7,7 +7,6 @@
 const std = @import("std");
 const app = @import("../app/app.zig");
 const fs = @import("../core/fs/fs.zig");
-const drives = @import("../platform/win32/drives.zig");
 const tz = @import("../platform/win32/tz.zig");
 const jobs = @import("../core/jobs.zig");
 const archive = @import("../core/archive/archive.zig");
@@ -18,6 +17,12 @@ const FsBackend = @import("backend_fs.zig").FsBackend;
 const window = @import("window.zig");
 const persistence = @import("persistence.zig");
 const tick_mod = @import("tick.zig");
+const os_mod = @import("os.zig");
+const trash_ops = @import("trash_ops.zig");
+const trash_bin = @import("trash_bin.zig");
+const sys_icons = @import("sys_icons.zig");
+const os_lists = @import("os_lists.zig");
+const shell_actions = @import("shell_actions.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
@@ -53,6 +58,11 @@ pub const Options = struct {
     /// Where settings are saved; null keeps nothing (tests).
     config_dir: ?[]const u8 = null,
     hooks: Hooks = .{},
+    /// The OS shell; null: the real one with the real backend, none with a
+    /// fake backend (tests never reach the user's shell by accident).
+    os: ?os_mod.Os = null,
+    /// Prewarm the shell's icons (a job) at start.
+    prewarm_icons: bool = false,
     /// Probe git at startup (tests that do not want a `git` process: false).
     git: bool = true,
 };
@@ -91,6 +101,20 @@ pub const Explorer = struct {
     wins: std.ArrayList(*Win) = .empty,
     tasks: std.ArrayList(TaskSlot) = .empty,
     deletes: std.ArrayList(DeleteSlot) = .empty,
+    /// Recycle jobs (trash_ops.zig).
+    trash_jobs: std.ArrayList(trash_ops.Slot) = .empty,
+    /// The Recycle Bin's items (trash_bin.zig).
+    bin: trash_bin.Bin,
+    /// System icons and thumbnails (sys_icons.zig).
+    icons: sys_icons.Cache,
+    /// The OS shell (os.zig).
+    os: os_mod.Os,
+    /// OS jobs (`os.Task`) whose `finish` has not run yet.
+    tasks_running: u32 = 0,
+    /// The OS clipboard's files were cut (pasted as a move).
+    sys_clip_cut: bool = false,
+    /// When to trim memory, after every window went to the background.
+    idle_trim_at: ?i64 = null,
     hooks: Hooks,
     /// Tests set the clock.
     now_override: ?i64 = null,
@@ -102,6 +126,8 @@ pub const Explorer = struct {
     version: u32 = 0,
     /// The system appearance (`myzig.isDark()`), set by main.
     system_dark: bool = false,
+    /// Quick search, Settings effects, updates, tray (made by main).
+    services: ?*@import("services.zig").Services = null,
 
     pub fn create(gpa: Allocator, io: Io, o: Options) !*Explorer {
         const ex = try gpa.create(Explorer);
@@ -135,12 +161,16 @@ pub const Explorer = struct {
             .passwords = .init(gpa),
             .git = .init(gpa),
             .disktree = try .init(gpa, io),
+            .bin = .init(gpa),
+            .icons = .init(gpa),
+            .os = o.os orelse if (owned != null) os_mod.Os.real else os_mod.Os.none,
             .hooks = o.hooks,
             .tz_min = tz.offsetMinutes(),
         };
         if (o.config_dir) |d| ex.config_dir = Io.Dir.cwd().openDir(io, d, .{}) catch null;
         persistence.load(ex);
         if (o.git) ex.git.start(ex);
+        if (o.prewarm_icons) sys_icons.prewarm(ex);
         return ex;
     }
 
@@ -161,6 +191,9 @@ pub const Explorer = struct {
             app.strings.freeSlices(gpa, d.paths);
         }
         ex.deletes.deinit(gpa);
+        trash_ops.deinit(ex);
+        ex.bin.deinit();
+        ex.icons.deinit();
         archive_ops.deinitTasks(ex);
         ex.archives.deinit();
         ex.passwords.deinit();
@@ -262,42 +295,25 @@ pub const Explorer = struct {
         ex.redraw();
     }
 
-    // Drives.
+    // Drives, cloud folders, WSL (os_lists.zig).
 
-    const DrivesJob = struct {
-        job: jobs.Job = .{ .run = run, .done = done },
-        ex: *Explorer,
-        arena: std.heap.ArenaAllocator,
-        list: []drives.Drive = &.{},
-
-        fn run(j: *jobs.Job) void {
-            const s: *DrivesJob = @fieldParentPtr("job", j);
-            s.list = drives.list(s.arena.allocator()) catch &.{};
-        }
-
-        fn done(j: *jobs.Job) void {
-            const s: *DrivesJob = @fieldParentPtr("job", j);
-            const ex = s.ex;
-            defer {
-                s.arena.deinit();
-                ex.gpa.destroy(s);
-            }
-            ex.drives_loading = false;
-            var out: std.ArrayList(app.shared.Drive) = .empty;
-            defer out.deinit(ex.gpa);
-            for (s.list) |d| out.append(ex.gpa, .{ .path = d.path, .label = d.label, .total_bytes = d.total_bytes, .free_bytes = d.free_bytes }) catch return;
-            if (ex.shared.setDrives(out.items, ex.now()) catch false) ex.redraw();
-        }
-    };
-
-    /// Lists the drives on a worker (at most every 2 s).
+    /// Lists them on a worker (at most every 2 s).
     pub fn refreshDrives(ex: *Explorer) void {
-        if (ex.drives_loading or !ex.shared.drivesRefreshDue(ex.now(), 2000)) return;
-        const j = ex.gpa.create(DrivesJob) catch return;
-        j.* = .{ .ex = ex, .arena = .init(ex.gpa) };
-        ex.drives_loading = true;
-        ex.shared.last_drives_refresh_ms = ex.now();
-        jobs.submit(&j.job);
+        os_lists.refresh(ex, 2000);
+    }
+
+    /// A window came forward (`active`) or went back: drives and the OS
+    /// clipboard are read again; memory is trimmed after 5 s in the background.
+    pub fn onFocus(ex: *Explorer, active: bool) void {
+        if (active) {
+            ex.idle_trim_at = null;
+            ex.refreshDrives();
+            shell_actions.refreshClipboard(ex);
+            ex.redraw();
+        } else {
+            ex.idle_trim_at = ex.now() + 5000;
+            ex.ensureTick();
+        }
     }
 
     // The tick (tick.zig).

@@ -74,7 +74,7 @@ pub fn view(w: *Win, c: *ui.Context) void {
     if (button(c, "clipboard-paste", .{ .tip = L.common.text(.paste), .shortcut = labels.shortcutLabel("⌘V"), .disabled = !can_paste }).clicked) actions.paste(w);
     if (button(c, "pencil", .{ .tip = if (selected > 1) L.common.text(.batchRename) else L.common.text(.rename), .shortcut = "F2", .disabled = none or archive, .key = "commandbar-rename-btn" }).clicked) glue.actions_extra.rename(w);
     if (button(c, "inbox", .{ .tip = L.shelf.text(.addToShelf), .disabled = none, .key = "commandbar-add-shelf-btn" }).clicked) actions.addToShelf(w);
-    if (button(c, "trash-2", .{ .tip = L.common.text(.delete), .shortcut = "Del", .disabled = none or archive, .tone = .destructive }).clicked) actions.requestDelete(w);
+    if (button(c, "trash-2", .{ .tip = L.common.text(.delete), .shortcut = "Del", .disabled = none or archive, .tone = .destructive }).clicked) glue.trash_ops.deleteSelection(w, false);
     if (ex.prefs.file_tags_enabled) {
         const tb = button(c, "tag", .{ .tip = L.common.text(.tags), .disabled = none, .chevron = true, .key = "tag-menu-trigger" });
         if (ui.buttonMenu(c, &w.view.tag_menu, tb)) |p| {

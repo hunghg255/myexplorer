@@ -73,7 +73,7 @@ fn items(w: *Win, c: *ui.Context, hover: bool) void {
     for (list, 0..) |it, i| {
         const e = it.entry;
         c.next_key_int = i;
-        const chip = c.open(.{ .direction = .row, .height = .{ .px = 26 }, .padding = .{ .left = 8, .right = 2 }, .gap = 6, .align_items = .center, .radius = theme.metrics(c).radius, .background = tk.hover, .control = true }, "shelf-item");
+        const chip = c.open(.{ .direction = .row, .height = .{ .px = 26 }, .padding = .{ .left = 8, .right = 2 }, .gap = 6, .align_items = .center, .radius = theme.metrics(c).radius, .background = tk.hover, .control = true }, null);
         const ci = c.interact(chip, .{});
         const fi = entry.icon(e);
         icons.icon(c, fi.name, .{ .size = 14, .tone = fi.tone });

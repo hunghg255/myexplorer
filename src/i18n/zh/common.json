@@ -14,6 +14,7 @@
  "openInApp": "使用默认应用打开",
  "openWithDefaultApp": "使用默认应用打开",
  "openWith": "打开方式…",
+ "openInVsCode": "在 VS Code 中打开",
  "openExternally": "使用外部应用打开",
  "cancel": "取消",
  "close": "关闭",

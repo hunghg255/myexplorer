@@ -72,6 +72,15 @@ pub fn finish(w: *Win, c: *ui.Context) void {
         return;
     }
     if (d.from_sidebar) return sidebarDrag(w, c);
+    // Out of the window (±4 px): the OS drag takes over (other apps).
+    if (!c.input.released and dd.leftWindow(mouse.x, mouse.y, c.size.w, c.size.h)) {
+        const a0 = c.alloc();
+        const paths = app.strings.dupeList(a0, d.paths.items) catch return;
+        v.clearDrag();
+        c.changed = true;
+        _ = glue.shell_actions.dragOut(w, paths);
+        return;
+    }
     d.copy = c.input.adding();
     const a = c.alloc();
     const fd = glue.drop.fileDrag(w, a, d.paths.items, d.copy, d.from_sidebar);

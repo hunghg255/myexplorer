@@ -100,6 +100,29 @@ pub const Drag = struct {
     icon: []const u8 = "file",
 };
 
+/// The Recycle Bin view's widgets (the model is `Win.trash`).
+pub const TrashUi = struct {
+    filter: ui.TextBuffer = .{},
+    sort_select: ui.SelectState = .{},
+    menu: ui.Menu = .{},
+    /// The item the menu is for (its id), in the menu's frame.
+    menu_id: [1024]u8 = undefined,
+    menu_id_len: usize = 0,
+    confirm_dlg: ui.OverlayState = .{},
+    /// "Move to Recycle Bin" was refused: delete permanently instead?
+    fallback_dlg: ui.OverlayState = .{},
+
+    pub fn menuId(t: *const TrashUi) []const u8 {
+        return t.menu_id[0..t.menu_id_len];
+    }
+
+    pub fn setMenuId(t: *TrashUi, id: []const u8) void {
+        const n = @min(id.len, t.menu_id.len);
+        @memcpy(t.menu_id[0..n], id[0..n]);
+        t.menu_id_len = n;
+    }
+};
+
 /// The disk tree view's widgets.
 pub const DiskTreeUi = struct {
     filter: ui.TextBuffer = .{},
@@ -166,6 +189,7 @@ pub const ViewState = struct {
     /// The shelf panel and the disk tree view.
     shelf_menu: ui.Menu = .{},
     disktree: DiskTreeUi = .{},
+    trash: TrashUi = .{},
 
     pub const Target = app.drag_drop.Target;
 

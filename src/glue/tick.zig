@@ -11,6 +11,8 @@ const explorer_mod = @import("explorer.zig");
 const persistence = @import("persistence.zig");
 const archive_tasks = @import("archive_tasks.zig");
 const disktree_state = @import("disktree_state.zig");
+const trash_ops = @import("trash_ops.zig");
+const sys_icons = @import("sys_icons.zig");
 const Explorer = explorer_mod.Explorer;
 const Win = explorer_mod.Win;
 
@@ -19,7 +21,7 @@ pub const fast_ms = 40;
 pub const watch_ms = 400;
 
 fn busy(ex: *Explorer) ?u64 {
-    if (ex.tasks.items.len > 0 or ex.deletes.items.len > 0 or ex.sizes.busy()) return fast_ms;
+    if (ex.tasks.items.len > 0 or ex.deletes.items.len > 0 or ex.trash_jobs.items.len > 0 or ex.sizes.busy()) return fast_ms;
     if (archive_tasks.busy(ex) or ex.git.busy()) return fast_ms;
     if (disktree_state.busy(ex)) return 100;
     for (ex.wins.items) |w| {
@@ -27,7 +29,11 @@ fn busy(ex: *Explorer) ?u64 {
         if (w.ui.toasts.nextDeadline() != null) return fast_ms;
         if (w.tabs.views[0].loading() or w.tabs.views[1].loading()) return 120;
     }
+    const svc_ms: ?u64 = if (ex.services) |s| s.nextDelay(ex.now()) else null;
+    if (svc_ms) |d| if (d <= watch_ms) return @max(d, 10);
     if (ex.wins.items.len > 0 and (builtin.os.tag == .windows or ex.git.watching())) return watch_ms;
+    if (ex.idle_trim_at != null) return 1000;
+    if (svc_ms) |d| return d;
     return null;
 }
 
@@ -48,6 +54,11 @@ pub fn tick(ex: *Explorer) void {
     var changed = false;
     changed = pollTransfers(ex, now) or changed;
     changed = pollDeletes(ex) or changed;
+    changed = trash_ops.poll(ex) or changed;
+    if (ex.idle_trim_at) |at| if (now >= at) {
+        ex.idle_trim_at = null;
+        sys_icons.trimMemory(ex);
+    };
     changed = archive_tasks.poll(ex) or changed;
     changed = disktree_state.tick(ex) or changed;
     changed = ex.git.poll() or changed;
@@ -59,6 +70,7 @@ pub fn tick(ex: *Explorer) void {
         if (w.tabs.is_primary and w.tabs.sessionSaveDue(now)) persistence.saveSession(ex, w);
     }
     changed = dirChanges(ex) or changed;
+    if (ex.services) |s| changed = s.tick(now) or changed;
     persistence.save(ex);
     if (changed) ex.redraw();
     ensureTick(ex);
@@ -150,12 +162,8 @@ fn pollDeletes(ex: *Explorer) bool {
         ex.transfers.remove(done.key[0..done.key_len]);
         const failed = if (snap) |s| s.state == .failed else false;
         ex.transfers.endTask(failed, ex.now());
-        for (done.paths) |p| if (app.paths.parentDir(p)) |parent| {
-            ex.sizes.invalidateDir(parent);
-            ex.git.invalidate(parent);
-        };
         for (ex.wins.items) |w| for (done.paths) |p| w.disktree.removed(ex, p);
-        for (ex.wins.items) |w| w.tabs.removePathsFromSelection(done.paths) catch {};
+        trash_ops.afterRemoval(ex, done.paths);
         ex.tags.clearTags(done.paths) catch {};
         if (ex.winBySerial(done.win_serial)) |w| {
             const gpa = ex.gpa;
@@ -168,7 +176,6 @@ fn pollDeletes(ex: *Explorer) bool {
                 ex.toast(w, m, if (failed) .@"error" else .success);
             }
         }
-        ex.refreshAll();
         changed = true;
     }
     return changed;

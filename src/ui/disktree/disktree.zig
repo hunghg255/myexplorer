@@ -124,7 +124,7 @@ fn crumbs(c: *ui.Context, s: *Session) void {
         const last = i + 1 == v.breadcrumbs.len;
         if (i > 0) icons.icon(c, "chevron-right", .{ .size = 11, .tone = .muted });
         c.next_key_int = i;
-        const box = c.open(.{ .padding = .xy(5, 2), .radius = 4, .control = true }, "disktree-crumb");
+        const box = c.open(.{ .padding = .xy(5, 2), .radius = 4, .control = true }, null);
         const it = c.interact(box, .{ .focusable = !last });
         if (it.hovered and !last) c.node(box).style.background = theme.tokens(c).hover;
         common.fitText(c, b.name, .{ .size = theme.fontSize(c, 13), .weight = if (last) .semibold else .regular, .color = if (last) th.text else th.muted }, 200);

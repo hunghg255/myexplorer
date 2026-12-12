@@ -12,4 +12,5 @@ pub const shelf_panel = @import("shelf_panel.zig");
 
 test {
     _ = @import("shell_test.zig");
+    _ = @import("os_test.zig");
 }

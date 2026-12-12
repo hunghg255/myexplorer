@@ -14,6 +14,12 @@ const sidebar = @import("sidebar/sidebar.zig");
 const files = @import("files/files.zig");
 const split = @import("widgets/split.zig");
 const disktree = @import("disktree/disktree.zig");
+const settings_ui = @import("settings/settings.zig");
+const launcher_ui = @import("launcher/launcher.zig");
+const banners = @import("banners/banners.zig");
+const settings_glue = @import("../glue/settings_glue.zig");
+const sys_icon = @import("files/sys_icon.zig");
+const trash_view = @import("trash/trash.zig");
 const Win = glue.Win;
 
 pub const shell_mod = shell;
@@ -55,6 +61,7 @@ pub fn applyTheme(ex: *const glue.Explorer, c: *ui.Context) void {
         look = theme.build(o);
         look_sig = sig;
     }
+    look.theme.font = settings_glue.fontFamily(&ex.prefs);
     theme.apply(c, &look);
 }
 
@@ -62,6 +69,7 @@ pub fn applyTheme(ex: *const glue.Explorer, c: *ui.Context) void {
 pub fn view(w: *Win, c: *ui.Context) void {
     w.sync();
     applyTheme(w.ex, c);
+    if (w.ex.services) |s| s.sync();
     const th = c.theme;
     w.view.beginTargets();
     _ = c.open(.{ .width = .fill, .height = .fill, .background = th.background.alpha(theme.active(c).materials.background) }, "window");
@@ -78,7 +86,12 @@ pub fn view(w: *Win, c: *ui.Context) void {
     c.end();
     files.drag.finish(w, c);
     shell.overlays.view(w, c);
+    if (w.ex.services) |s| {
+        launcher_ui.modal(&s.search, w, c);
+        banners.releaseNotes(s, c);
+    }
     shell.keymap.handle(w, c);
+    sys_icon.flush(w);
 }
 
 fn main(w: *Win, c: *ui.Context) void {
@@ -88,7 +101,17 @@ fn main(w: *Win, c: *ui.Context) void {
     if (!app.paths.isVirtualView(path)) {
         shell.command_bar.view(w, c);
     }
+    if (w.ex.services) |s| {
+        banners.serviceUpdate(s, c);
+        if (app.paths.isSettingsView(path)) return settings_ui.view(s, w, c);
+    }
     const ex = w.ex;
+    if (app.paths.isTrashView(path)) {
+        trash_view.view(w, c);
+        shell.overlays.banner(w, c);
+        shell.status_bar.view(w, c);
+        return;
+    }
     if (app.paths.isDiskTreeView(path)) {
         disktree.view(w, c);
         shell.shelf_panel.view(w, c);
@@ -112,4 +135,5 @@ test {
     _ = shell;
     _ = sidebar;
     _ = files;
+    _ = trash_view;
 }

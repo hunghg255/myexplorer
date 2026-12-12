@@ -6,6 +6,7 @@ const fs = @import("../core/fs/fs.zig");
 const Explorer = @import("explorer.zig").Explorer;
 const Win = @import("window.zig").Win;
 const actions = @import("actions.zig");
+const Fake = @import("os_fake.zig").Fake;
 
 const t = std.testing;
 
@@ -15,6 +16,8 @@ pub const Fixture = struct {
     root: [:0]u8,
     ex: *Explorer,
     w: *Win,
+    /// The fake OS shell (its Recycle Bin in `<tmp>/.trash`).
+    os: *Fake,
 
     pub fn init(f: *Fixture) !void {
         const gpa = t.allocator;
@@ -22,7 +25,13 @@ pub const Fixture = struct {
         errdefer f.tmp.cleanup();
         f.root = try f.tmp.dir.realPathFileAlloc(t.io, ".", gpa);
         errdefer gpa.free(f.root);
-        f.ex = try Explorer.create(gpa, t.io, .{});
+        f.os = try gpa.create(Fake);
+        errdefer gpa.destroy(f.os);
+        const trash = try std.fs.path.join(gpa, &.{ f.root, ".trash" });
+        defer gpa.free(trash);
+        f.os.* = try Fake.init(gpa, t.io, trash);
+        errdefer f.os.deinit();
+        f.ex = try Explorer.create(gpa, t.io, .{ .os = f.os.iface() });
         errdefer f.ex.destroy();
         f.ex.now_override = 1_000_000;
         f.w = try f.ex.attachWindow("main");
@@ -33,6 +42,8 @@ pub const Fixture = struct {
     pub fn deinit(f: *Fixture) void {
         f.settle() catch {};
         f.ex.destroy();
+        f.os.deinit();
+        t.allocator.destroy(f.os);
         t.allocator.free(f.root);
         f.tmp.cleanup();
     }
@@ -44,7 +55,7 @@ pub const Fixture = struct {
     /// Ticks until transfers and deletes finish (they run on threads).
     pub fn settle(f: *Fixture) !void {
         var n: usize = 0;
-        while (f.ex.tasks.items.len > 0 or f.ex.deletes.items.len > 0) : (n += 1) {
+        while (f.ex.tasks.items.len > 0 or f.ex.deletes.items.len > 0 or f.ex.trash_jobs.items.len > 0) : (n += 1) {
             if (n > 5000) return error.Timeout;
             f.ex.tick();
             try t.io.sleep(.fromMilliseconds(2), .awake);
