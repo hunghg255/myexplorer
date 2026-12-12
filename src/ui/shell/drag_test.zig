@@ -49,6 +49,17 @@ fn release(tr: *ui.Tester) void {
     tr.settle(0.3);
 }
 
+fn traceStep(out: *std.ArrayList(u8), w: anytype, what: []const u8) !void {
+    const ts = &w.tabs;
+    const tab = ts.activeTab();
+    const pd = w.view.tab_drag.pane_drag;
+    try out.print(t.allocator, "  {s}: tabs={d} active={d} dual={} left={s} right={s} drag={s} active={} target={s} dragging={any}\n", .{
+        what,                                  ts.tabs.items.len,                    tab.id,                                  tab.dual_pane,
+        std.fs.path.basename(tab.left.path),   std.fs.path.basename(tab.right.path), if (pd) |d| @tagName(d.source) else "-", if (pd) |d| d.active else false,
+        @tagName(w.view.tab_drag.pane_target), w.view.tab_drag.pane_drag != null,
+    });
+}
+
 fn endsWith(path: []const u8, name: []const u8) bool {
     return std.mem.endsWith(u8, path, name);
 }
@@ -144,13 +155,24 @@ test "a pane header dragged to the other half swaps, to the tab bar detaches" {
     // The right header onto the tab bar: a tab of its own.
     const n = ts.tabs.items.len;
     const rx = ws.x + ws.w * 0.7;
+    var trace: std.ArrayList(u8) = .empty;
+    defer trace.deinit(t.allocator);
     press(&tr, rx, hy);
-    const src = if (f.w.view.tab_drag.pane_drag) |d| @tagName(d.source) else "none";
-    moveSteps(&tr, rx, hy, rx, 20);
-    release(&tr);
+    try traceStep(&trace, f.w, "press");
+    var i: f32 = 1;
+    while (i <= 8) : (i += 1) {
+        tr.ctx.input.mouse = .{ .x = rx, .y = hy + (20 - hy) * i / 8 };
+        tr.frame();
+        try traceStep(&trace, f.w, "move");
+    }
+    tr.ctx.pointerUp();
+    tr.frame();
+    try traceStep(&trace, f.w, "up");
+    tr.settle(0.3);
+    try traceStep(&trace, f.w, "settled");
     try t.expectEqual(n + 1, ts.tabs.items.len);
     if (!endsWith(ts.activeTab().left.path, "t1")) {
-        std.debug.print("pane drop: source={s} hy={d} rx={d} ws={any}\n", .{ src, hy, rx, ws });
+        std.debug.print("pane drop trace (rx={d} hy={d} ws={any}):\n{s}", .{ rx, hy, ws, trace.items });
         tr.screenshot("drag-after.png") catch {};
     }
     try t.expect(endsWith(ts.activeTab().left.path, "t1"));
