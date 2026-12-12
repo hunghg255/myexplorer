@@ -41,20 +41,33 @@ pub const TransferKind = enum { copy, move };
 pub const ConflictPolicy = enum { keep_both, overwrite, skip };
 pub const TransferPlanItem = struct { source: []const u8, policy: ConflictPolicy };
 
+/// Outcome of a batch transfer up to and including the first failed source.
+pub const TransferResult = struct {
+    /// Transferred entries, in input order, with resolved destination names.
+    completed: []TransferPair,
+    /// First failure (`“<source>”: <reason>`), if the batch stopped early.
+    error_message: ?[]const u8 = null,
+};
+
 pub const JobState = enum { running, paused, done, cancelled, failed };
 
-/// A snapshot of a transfer job, copied out under the job's lock.
+/// A snapshot of a transfer job, copied out under the job's lock. Strings and
+/// slices live in the allocator passed to `poll`.
 pub const TransferProgress = struct {
     state: JobState,
     total_bytes: u64,
     transferred_bytes: u64,
     total_items: u64,
     processed_items: u64,
-    /// Name of the item being copied; points into the job, valid until the next poll.
+    /// Name of the item being copied.
     current_name: []const u8,
     bytes_per_sec: u64,
     skipped_count: u32,
     error_message: ?[]const u8,
+    /// Transferred `(from, to)` pairs so far, in input order.
+    completed: []const TransferPair = &.{},
+    /// Destinations that replaced an existing item (`overwrite`).
+    overwritten_destinations: []const []const u8 = &.{},
 };
 
 pub const DeleteProgress = struct {
@@ -65,6 +78,8 @@ pub const DeleteProgress = struct {
     deleted_bytes: u64,
     current_name: []const u8,
     error_message: ?[]const u8,
+    /// Input paths that are completely removed so far.
+    removed_top_level: []const []const u8 = &.{},
 };
 
 pub const ArchiveFormat = enum { zip, seven_z, tar, tar_gz, tar_xz };
@@ -83,6 +98,16 @@ pub const ArchiveProgress = struct {
 };
 
 pub const FolderSize = struct { path: []const u8, bytes: u64, file_count: u64 };
+
+/// A snapshot of a folder-size job; `newly_completed` holds the folders
+/// finished since the previous poll (drained by it).
+pub const FolderSizeProgress = struct {
+    done: bool,
+    cancelled: bool,
+    total_folders: u64,
+    completed_folders: u64,
+    newly_completed: []const FolderSize = &.{},
+};
 
 pub const EntryProperties = struct {
     name: []const u8,
