@@ -96,6 +96,12 @@ pub fn deinit() void {
     stopping.store(false, .release);
 }
 
+/// Whether `submit` starts workers. Without them a job runs inline, so a
+/// job that loops until stopped (a watcher) must not be submitted.
+pub fn hasWorkers() bool {
+    return io_global != null;
+}
+
 /// The app's `std.Io`, for code that needs one (files, processes, clocks).
 pub fn io() std.Io {
     return io_global orelse @panic("jobs.init was not called");

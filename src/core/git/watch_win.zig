@@ -62,7 +62,8 @@ pub const Subtree = struct {
     /// Opens `dir_path` and starts watching its subtree; null if that fails
     /// (or off Windows).
     pub fn start(gpa: Allocator, io: Io, dir_path: []const u8, hooks: Hooks) ?*Subtree {
-        if (!is_windows) return null;
+        // Without workers the job would run inline and loop forever.
+        if (!is_windows or !jobs.hasWorkers()) return null;
         const wide = w32.widePath(gpa, dir_path) catch return null;
         defer gpa.free(wide);
         const h = disk.CreateFileW(wide, disk.FILE_LIST_DIRECTORY, disk.FILE_SHARE_ALL, null, disk.OPEN_EXISTING, disk.FILE_FLAG_BACKUP_SEMANTICS | disk.FILE_FLAG_OVERLAPPED, null);

@@ -192,7 +192,8 @@ pub const Watcher = struct {
         errdefer w.gpa.free(p);
         d.* = .{ .gpa = w.gpa, .io = w.io, .sink = w.sink, .key = k, .path = p };
         w.sink.ref();
-        if (is_windows) {
+        // Without workers the job would run inline and loop forever.
+        if (is_windows and jobs.hasWorkers()) {
             d.stop_event = w32.CreateEventW(null, 1, 0, null);
             if (d.stop_event != null) {
                 d.refs.store(2, .monotonic); // the worker's
